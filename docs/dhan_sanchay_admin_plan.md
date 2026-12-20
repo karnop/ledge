@@ -1,287 +1,218 @@
-# Dhan Sanchay (TCCS) Admin Portal: Comprehensive Version-Wise Plan
+# Dhan Sanchay (TCCS) — Bookkeeping & Society Management Plan
 
-> **Scope**: Tailored full-stack Admin Management Suite for a **Thrift & Credit Cooperative Society (TCCS)** of up to **500 members**.
-> **Stack**: **Next.js (App Router, Full-Stack)** + **MongoDB (Mongoose)** + **Tailwind CSS / shadcn/ui**.
-> **Architecture**: Clean, unified monolith with Server Actions/API routes. No unnecessary microservices, API gateways, or external mobile complexity.
+> **Purpose**: A clean, fast, single-operator bookkeeping web app to manage a **Thrift & Credit Cooperative Society (TCCS)** of up to **500 members**.
+> **Stack**: **Next.js (App Router, Full-Stack)** + **MongoDB (Mongoose)** + **Tailwind CSS**.
+> **Design**: Ultra-minimalistic UI with **Sage Green (`#5A7A66`)** primary accent, crisp tables, and zero visual clutter.
+> **Scope**: Strictly for **digital bookkeeping & visibility** — all legal paperwork, certificates, and receipts are handled offline. No multi-user roles, no API gateway, no mobile apps.
 
 ---
 
-## 1. System Overview & Admin Workflow
+## 1. Core Philosophy & Goals
 
-The software is an all-in-one desktop/tablet web platform for Society Admins, Branch Managers, Cashiers, and Accountants to handle the end-to-end lifecycle of cooperative operations:
+Everything is designed for **one admin** to run the society effortlessly and see every number clearly:
+- **Complete Visibility**: Instantly view all members, every member's full history, all deposits, all RDs, all loans given (and to whom), overdue/pending payments, and total society Profit & Loss.
+- **Simple Monthly Entry**: One-by-one entry for monthly deposits, RDs, and loan EMIs with automatic late-fee calculation.
+- **Configurable Constants**: All society rules (due dates, fine amounts, interest rates, fees, share prices) live in a single **Settings** page — never hardcoded.
 
 ```
-+-----------------------------------------------------------------------------------+
-|                           Next.js Admin Web Dashboard                             |
-|  (Member 360 | Cashier Counter | Loan Desk | Deposits | Accounting | Reports)     |
-+-----------------------------------------------------------------------------------+
-                                         |
-                                         | (Next.js Server Actions / API Routes)
-                                         v
-+-----------------------------------------------------------------------------------+
-|                              Next.js Backend Layer                                |
-|  - Auth & RBAC (Admin/Cashier/Auditor)       - Double-Entry Auto-Voucher Posting  |
-|  - EMI & Interest Calculation Engines        - PDF/Receipt & Passbook Generation  |
-+-----------------------------------------------------------------------------------+
-                                         |
-                                         | (Mongoose ODM)
-                                         v
-+-----------------------------------------------------------------------------------+
-|                               MongoDB Database                                    |
-|  (members | shares | accounts | transactions | loans | vouchers | agents | ledgers)|
-+-----------------------------------------------------------------------------------+
++-----------------------------------------------------------------------------+
+|                 Next.js Single-Admin Bookkeeping App                        |
+|   Dashboard (P&L & Overview) | Members | Deposits & RD | Loans | Settings   |
++-----------------------------------------------------------------------------+
+                                      |
+                    (Next.js Server Actions / API Routes)
+                                      v
++-----------------------------------------------------------------------------+
+|                         MongoDB (Mongoose ODM)                              |
+|  settings | members | accounts | transactions | loans | expenses            |
++-----------------------------------------------------------------------------+
 ```
 
 ---
 
-## 2. Target Society Specifications (500 Members)
-
-- **Total Members**: Up to 500 active accounts (Low write-concurrency, fast in-memory indexing, instant queries).
-- **Daily Operations**: 20–100 daily deposit/EMI counter transactions, 1–5 loan applications/closures per month.
-- **Hardware Requirements**: Can run locally or on a standard low-cost cloud VM (Vercel / DigitalOcean / Render) with a free/starter MongoDB Atlas cluster.
-- **Print Formats**: 
-  - Standard A4 / A5 for Loan Agreements, Certificates, and Statements.
-  - 3-inch (80mm) / 2-inch (58mm) Thermal Receipts for counter cash collections.
-  - Passbook printing layout with adjustable line offsets.
-
----
-
-## 3. Version-Wise Implementation Roadmap
+## 2. Version-Wise Roadmap
 
 ```
- v1.0 Foundation & Cashier Counter  -->  v1.5 Complete Term Deposits & LMS
-                │                                    │
-                v                                    v
- v2.0 Accounting & Passbook Printing -->  v2.5 Dividend, Reports & Audit Export
+  v1.0 Foundation, Settings, Members & Savings
+                      │
+                      v
+  v1.5 Recurring Deposits (RD), Loans (LMS) & Society P&L
+                      │
+                      v
+  v2.0+ (Later) Double-Entry Vouchers, Dividends, Audit Exports, FD Expansion
 ```
 
 ---
 
-### Phase 1: v1.0 — Core Foundation, Member 360 & Cashier Desk (MVP)
-*Objective: Digitize member enrollment, share capital, and everyday cash deposit/withdrawal counter operations.*
+### Phase 1: v1.0 — Core Foundation, Settings, Members & Savings
+*Objective: Set up the single-admin workspace, configurable society constants, full Member 360° directory, and one-by-one Savings deposit/withdrawal bookkeeping.*
 
-#### 1. Authentication & Role Management
-- Admin roles: `Super Admin` (Full access), `Cashier` (Counter deposits/withdrawals/receipts), `Manager` (Approvals & loans), `Auditor` (Read-only reports).
-- Simple session-based or JWT/NextAuth security.
+#### 1. Simple Single-Admin Access
+- Single admin login (password / PIN protected session). No complex roles or permission tables.
 
-#### 2. Member Management & Share Capital
-- **Member Registration**:
+#### 2. Society Settings (Centralized Constants)
+All society-wide constants editable in one place:
+- **General**: Society Name, Financial Year start month.
+- **Membership & Shares**: Joining/Admission Fee, Share Face Value (e.g., ₹100), Minimum Shares per Member.
+- **Monthly Deposit & Fine Rules**:
+  - Monthly due day (e.g., 10th of every month).
+  - Grace period (in days).
+  - Late fee calculation mode: Flat fine per missed month, per-day fine, or % penalty.
+- **Default Rates**:
+  - Savings interest rate (%).
+  - RD default interest rate (%) & default tenure options.
+  - Loan default interest rate (%), calculation method (Reducing / Flat), and Loan processing fee (% or flat).
+
+#### 3. Member Management & Share Capital
+- **Member Directory**:
   - Auto-generated Member ID (e.g., `MEM-001` to `MEM-500`).
-  - Personal details, contact, photo upload, nominee details.
-  - KYC metadata: Aadhaar No, PAN No, Address proof.
-  - Member status: Active, Inactive, Resigned.
-- **Share Allotment**:
-  - Issue shares upon joining (e.g., Face value ₹100/share, minimum 5 or 10 shares per member).
-  - Share certificate generation (Downloadable/printable PDF with distinctive share numbers).
-  - Share surrender & refund on membership cancellation.
+  - Fast search & filter by Name, Member ID, Phone, or Status (`Active`, `Inactive`, `Resigned`).
+  - Personal details (Name, Father/Spouse Name, Phone, Address, DOB, Nominee).
+  - Basic KYC fields (Aadhaar No, PAN No — stored as text for reference).
+- **Share Capital Tracking**:
+  - Record shares allotted on joining and any additional share purchases or surrenders.
+  - Automatically computes total share value (`sharesCount × shareFaceValue`).
 - **Member 360° Profile**:
-  - Single screen showing all holdings of a member: Shares, Savings balance, Active RDs, Active FDs, and Active Loan liabilities + Guarantor obligations.
+  - Single clean view for any member showing:
+    - Share capital held.
+    - Savings balance & full transaction ledger.
+    - All active/closed RDs (and any FDs).
+    - All loans taken & loans where this member is a guarantor.
+    - Complete chronological payment & fine history.
 
-#### 3. Savings (SB) & Daily Pigmy Counter Desk
-- **Savings Account (SB)**:
-  - Account opening linked to member.
-  - Quick Cash Deposit & Cash Withdrawal screens with real-time balance validation.
-  - Instant thermal/A5 cash receipt generation.
-- **Daily Pigmy / Sanchay Counter Entry**:
-  - Bulk grid entry screen for Cashier to enter daily collections brought by field collectors (enter Account No + Amount, instant batch post).
-
----
-
-### Phase 2: v1.5 — Term Deposits (RD, FD, MIS) & Loan Management (LMS)
-*Objective: Full automation of fixed investment schemes and loan lifecycle.*
-
-#### 1. Term Deposits Management
-- **Recurring Deposit (RD)**:
-  - Create RD (Tenures: 6, 12, 24, 36, 60 months; installment: ₹500, ₹1,000, etc.).
-  - Monthly installment collection desk.
-  - Late fee / penalty calculation for overdue installments.
-  - Premature closure calculator (applies reduced interest rate) & Maturity payout.
-- **Fixed Deposit (FD)**:
-  - Tenures from 3 months to 5 years (Quarterly compounded or Simple interest).
-  - Printable FD Bond / Certificate with society seal layout.
-  - Maturity payout or auto-renewal option.
-- **Monthly Income Scheme (MIS)**:
-  - Monthly interest accrual calculation and auto-credit to Member's Savings Account.
-
-#### 2. Loan Management System (LMS)
-- **Loan Products**:
-  - **Personal / Surety Loan**: Requires 2 existing members as guarantors (system validates guarantor eligibility).
-  - **Loan Against Deposit (LAD)**: Instant loan against FD/RD (up to 80–90% of deposit balance, no external guarantor needed).
-  - **Emergency / Festival Loan**: Short-tenure micro loan.
-- **Loan Origination & Disbursement**:
-  - Loan application, document checklist, and approval workflow.
-  - Direct cash payout or credit to member's savings account.
-  - Deduction of processing fee / share deduction at source.
-- **EMI & Repayment Desk**:
-  - Reducing Balance (Diminishing) or Flat EMI calculator with amortization schedule.
-  - Counter EMI collection: Breaks down received cash into **Penalty -> Interest Due -> Principal Due**.
-  - Part-payment and advance payment adjustments.
-  - Loan Foreclosure calculator and No-Dues Certificate (NOC) PDF generation.
-- **NPA & Overdue Tracker**:
-  - DPD (Days Past Due) tracking (0–30, 31–60, 61–90, 90+ days NPA).
-  - Printable Overdue Notices and Guarantor Demand Letters with one click.
+#### 4. Savings (SB) Bookkeeping (One-by-One Entry)
+- Open a Savings account linked to a member.
+- Simple **Deposit / Withdrawal** entry form:
+  - Select Member, Date, Amount, Mode (`Cash` / `Bank/UPI`), and optional Note.
+  - Auto-updates balance and appends to member history.
+  - Automatic late-fee suggestion if recording a mandatory monthly thrift/savings contribution past the configured due date (editable before saving).
+- Monthly collection tracker: Quickly see which members have deposited this month and who is still pending.
 
 ---
 
-### Phase 3: v2.0 — Double-Entry Accounting, Cash Book & Passbook Printing
-*Objective: Built-in society accounting engine ensuring every transaction generates valid accounting vouchers.*
+### Phase 2: v1.5 — Recurring Deposits (RD), Loans (LMS) & Society P&L
+*Objective: Complete bookkeeping for monthly RDs, loans given, EMI tracking, late fees, and real-time society Profit & Loss.*
 
-#### 1. Automatic & Manual Voucher System
-- **Auto-Voucher Generation**:
-  - Cash Deposit -> Auto Debit `Cash in Hand`, Credit `Member Savings Deposit A/c`.
-  - Loan Disbursement -> Auto Debit `Loan A/c`, Credit `Cash in Hand / Bank A/c`.
-  - Loan EMI -> Auto Debit `Cash in Hand`, Credit `Interest Received A/c` & `Loan Principal A/c`.
-- **Manual Voucher Entry**:
-  - Cash Receipt Voucher (CRV), Cash Payment Voucher (CPV).
-  - Bank Receipt/Payment (BRV/BPV) for cheque/NEFT entries.
-  - Journal Voucher (JV) for adjustments and contra entries.
+#### 1. Recurring Deposits (RD) & Low-Key FD
+- **Recurring Deposit (RD)** *(Primary focus)*:
+  - Create RD account for any member (Monthly installment amount, Interest rate from settings, Tenure in months, Start date).
+  - One-by-one monthly installment entry with **auto-calculated late fee** based on Settings if paid after the monthly due date.
+  - Clear installment grid showing Paid / Pending / Late months for each RD.
+  - Maturity amount calculation & closure entry (normal maturity or premature closure).
+- **Fixed Deposit (FD)** *(Low-key / Optional)*:
+  - Lightweight optional record (Principal, Rate, Start/Maturity Date, Status) kept tucked away or toggleable in Settings since FD is not actively offered right now.
 
-#### 2. Financial Statements & Registers
-- **Day Book / Daily Cash Book**: Opening cash, all receipts, all payments, closing cash balance.
-- **Bank Book**: Reconciliation of society bank accounts.
-- **General Ledger**: Account-wise drilled down statements.
-- **Trial Balance**: Real-time balanced debit/credit view.
-- **Income & Expenditure (P&L)**: Society operational profit/loss.
-- **Balance Sheet**: Standard Cooperative Format (Liabilities: Share Capital, Deposits, Reserves vs Assets: Cash, Bank, Loans Outstanding, Furniture/Equipments).
-- **Day-End (EOD) Cash Close**: Cashier counts physical cash denominations (₹500, ₹200, ₹100, etc.), compares with system cash balance, and marks Day Closed.
+#### 2. Loan Management System (LMS — Bookkeeping Only)
+*All legal documents, agreements, and NOCs are handled offline; the app tracks numbers, schedules, and who owes what.*
+- **Record a New Loan**:
+  - Select Borrower (Member), Loan Type (`Personal / Surety`, `Loan Against Deposit`, `Emergency`), Principal Amount, Interest Rate, Tenure (months), Start Date, and Guarantors (pick 1–2 existing members).
+  - Optional processing fee deduction (pulled from Settings).
+  - Automatically generates the monthly **EMI Schedule** (Reducing Balance or Flat).
+- **Loan Overview**:
+  - Single table of **all loans given**: Borrower name, Loan amount, Principal remaining, Next EMI date, Overdue amount, Guarantors, and Status (`Active`, `Overdue`, `Closed`).
+- **Monthly EMI & Fine Entry**:
+  - Record EMI payments one-by-one.
+  - Auto-calculates late fine if paid after the due date (editable override if waived).
+  - Breaks down payment cleanly into **Fine + Interest + Principal**.
+  - Supports part-payment and early loan closure.
 
-#### 3. Member Passbook Printing Engine
-- Continuous print view or page-by-page layout.
-- Configurable starting line index (e.g. start printing from line 14 on page 2).
-- Supported on standard inkjet/laser printers and dedicated passbook printers.
-
----
-
-### Phase 4: v2.5 — Agent Management, Dividend Payout & Annual Audit Module
-*Objective: Handle collector commissions, annual general meeting (AGM) dividend distribution, and regulatory exports.*
-
-#### 1. Field Agent / Pigmy Collector Module
-- Register field collectors / pigmy agents.
-- Assign members/areas to agents.
-- Monthly commission auto-calculation (% of daily deposit collection / recovery).
-- Commission payout voucher generation with TDS tracking (Section 194H if applicable).
-
-#### 2. Annual Dividend & Reserve Fund Engine
-- Calculate annual dividend on member paid-up share capital (e.g., 9% dividend approved in AGM).
-- Dividend payout options: Direct Cash Voucher or Auto-credit to Savings Account.
-- **Statutory Reserve Allocations**:
-  - Transfer 25% of Net Profit to Statutory Reserve Fund.
-  - Transfer 10% to Bad Debt Reserve.
-  - Transfer 1% to Cooperative Education Fund.
-
-#### 3. Audit & Statutory Compliance Reports
-- Form 15G / Form 15H tracker for TDS exemption on deposit interest.
-- Interest certificate generation for members.
-- Annual General Meeting (AGM) Member Voting List (filtering out defaulting members).
-- Registrar of Cooperative Societies (RCS) standard annual filing reports (Excel/PDF).
+#### 3. Society Financial Summary & Profit / Loss
+- **Expense & Other Income Log**:
+  - Simple form to log society operational expenses (rent, stationery, bank charges, etc.) or miscellaneous income (joining fees, fines).
+- **Live Society P&L & Dashboard Numbers**:
+  - **Inflows / Income**: Loan Interest Earned + Late Fines Collected + Joining/Processing Fees + Misc Income.
+  - **Outflows / Expenses**: Interest Paid on Deposits (SB/RD/FD) + Operational Expenses.
+  - **Net Profit / Loss**: `Total Income − Total Expenses` (filterable by Month, Financial Year, or All-Time).
+  - **Position Snapshot**: Total Share Capital, Total Member Deposits (Savings + RD + FD), Total Active Loans Outstanding, Total Cash/Bank Balance, and Overdue Dues.
 
 ---
 
-## 4. MongoDB Data Schema (Mongoose Models)
+### Phase 3: v2.0+ — Future Considerations *(Parked for Later)*
+*Deferred until the core bookkeeping workflow is running smoothly:*
+- Full double-entry accounting vouchers (CRV/CPV/JV), Trial Balance & formal Balance Sheet.
+- Annual dividend calculation & statutory reserve transfers.
+- Passbook / receipt printing & PDF/Excel audit exports.
+- Dedicated FD & MIS expansion if the society starts offering them.
 
-### Core Collections Structure
+---
+
+## 3. Simplified MongoDB Schema (Mongoose)
 
 ```
-+------------------------------------------------------------------------------------+
-|  1. MemberSchema                                                                   |
-|     - memberNo (String, Unique, Index) e.g., "M-001"                              |
-|     - personal: { name, fatherName, phone, email, dob, address }                  |
-|     - kyc: { aadhaarNo, panNo, photoUrl, signatureUrl, kycStatus }                |
-|     - nominee: { name, relation, age, phone }                                      |
-|     - sharesCount: Number, status: "ACTIVE" | "INACTIVE"                          |
-+------------------------------------------------------------------------------------+
-                                         | 1:N
-                                         v
-+------------------------------------------------------------------------------------+
-|  2. DepositAccountSchema                                                           |
-|     - accountNo (String, Unique) e.g., "SB-1001", "RD-2001", "FD-3001"            |
-|     - memberId (Ref: Member)                                                       |
-|     - type: "SAVINGS" | "RECURRING" | "FIXED" | "PIGMY"                            |
-|     - balance: Number                                                              |
-|     - config: { interestRate, tenureMonths, installmentAmount, maturityDate }     |
-|     - status: "ACTIVE" | "CLOSED" | "MATURED"                                      |
-+------------------------------------------------------------------------------------+
-                                         | 1:N
-                                         v
-+------------------------------------------------------------------------------------+
-|  3. DepositTransactionSchema                                                       |
-|     - transactionNo: String, Unique                                                |
-|     - accountId (Ref: DepositAccount), memberId (Ref: Member)                      |
-|     - type: "DEPOSIT" | "WITHDRAWAL" | "INTEREST_CREDIT" | "PENALTY"               |
-|     - amount: Number, balanceAfter: Number                                         |
-|     - paymentMode: "CASH" | "BANK_TRANSFER"                                        |
-|     - cashierId (Ref: User), voucherId (Ref: Voucher)                              |
-+------------------------------------------------------------------------------------+
+1. Settings (Single document)
+   - societyName, financialYearStartMonth
+   - joiningFee, shareFaceValue, minShares
+   - monthlyDueDay (e.g., 10), graceDays
+   - lateFeeType ("FLAT" | "PER_DAY" | "PERCENT"), lateFeeAmount
+   - defaultSavingsRate, defaultRdRate, defaultLoanRate, defaultLoanFee
+   - enableFdModule (Boolean, default: false)
 
-+------------------------------------------------------------------------------------+
-|  4. LoanAccountSchema                                                              |
-|     - loanNo (String, Unique) e.g., "LN-5001"                                      |
-|     - memberId (Ref: Member)                                                       |
-|     - guarantors: [{ memberId, name, phone }]                                      |
-|     - type: "PERSONAL" | "DEPOSIT_LOAN" | "EMERGENCY"                             |
-|     - principalAmount: Number, interestRate: Number, tenureMonths: Number          |
-|     - calculationMethod: "REDUCING_BALANCE" | "FLAT"                               |
-|     - emiAmount: Number, outstandingPrincipal: Number                              |
-|     - status: "ACTIVE" | "CLOSED" | "NPA"                                          |
-|     - emiSchedule: [{ emiNo, dueDate, principal, interest, total, status }]        |
-+------------------------------------------------------------------------------------+
+2. Member
+   - memberNo (Unique, e.g., "MEM-001")
+   - name, fatherOrSpouseName, phone, address, dob
+   - nominee: { name, relation, phone }
+   - kyc: { aadhaarNo, panNo }
+   - sharesCount, joiningDate, status ("ACTIVE" | "INACTIVE" | "RESIGNED")
 
-+------------------------------------------------------------------------------------+
-|  5. AccountingVoucherSchema (Double-Entry General Ledger)                          |
-|     - voucherNo: String, Unique, date: Date                                        |
-|     - voucherType: "CRV" | "CPV" | "BRV" | "BPV" | "JV"                            |
-|     - entries: [{                                                                  |
-|         ledgerHead: String (e.g. "Cash in Hand", "SB Deposits", "Interest Earned")|
-|         debit: Number, credit: Number                                              |
-|       }]                                                                           |
-|     - narration: String, createdBy: Ref: User                                      |
-+------------------------------------------------------------------------------------+
+3. DepositAccount
+   - accountNo (Unique, e.g., "SB-001", "RD-001", "FD-001")
+   - memberId (Ref: Member)
+   - type ("SAVINGS" | "RD" | "FD")
+   - balance (Number)
+   - interestRate, installmentAmount (for RD), tenureMonths, startDate, maturityDate
+   - status ("ACTIVE" | "CLOSED" | "MATURED")
+
+4. Transaction (Unified history for Savings, RD, FD, Shares, Fees)
+   - memberId (Ref: Member), accountId (Ref: DepositAccount, optional)
+   - category ("SAVINGS_DEPOSIT" | "SAVINGS_WITHDRAWAL" | "RD_INSTALLMENT" | "FD_DEPOSIT" | "SHARE_ALLOTMENT" | "LATE_FEE" | "INTEREST" | "JOINING_FEE")
+   - amount, fineAmount, balanceAfter
+   - forMonth (e.g., "2026-12" for monthly tracking), date, paymentMode ("CASH" | "BANK_UPI"), note
+
+5. Loan
+   - loanNo (Unique, e.g., "LN-001")
+   - memberId (Ref: Member)
+   - guarantorIds ([Ref: Member])
+   - loanType ("PERSONAL" | "DEPOSIT_LOAN" | "EMERGENCY")
+   - principalAmount, interestRate, tenureMonths, calculationMethod ("REDUCING" | "FLAT")
+   - processingFee, emiAmount, outstandingPrincipal
+   - startDate, status ("ACTIVE" | "OVERDUE" | "CLOSED")
+   - schedule: [{ emiNo, dueDate, principalDue, interestDue, finePaid, amountPaid, paidDate, status }]
+
+6. Expense (For Society P&L)
+   - title, category, amount, date, paymentMode, note
 ```
 
 ---
 
-## 5. UI / UX Design & Navigation Structure
+## 4. Ultra-Minimalistic UI & Navigation (Sage Green `#5A7A66`)
 
-Built with clean TailwindCSS + shadcn/ui components:
-
-1. **Dashboard Home**:
-   - Total Active Members (e.g., 342 / 500).
-   - Today's Cash in Hand & Bank Balance.
-   - Today's Total Collections (Pigmy + RD + EMI + Savings).
-   - Overdue Loans Alert Widget.
-2. **Member Desk**:
-   - Member List (with fast search by name, phone, member ID).
-   - New Member Registration Form (with live webcam/photo upload & Aadhaar/PAN fields).
-   - Member 360 Detail View & Share Certificate PDF print.
-3. **Cashier / Counter Operations**:
-   - Single-screen Quick Deposit / Withdrawal.
-   - Pigmy Daily Batch Collection Grid.
-   - Thermal Receipt Modal (Auto-triggers print dialog).
-4. **Loan Desk**:
-   - Loan Application & Guarantor Selector (auto-checks guarantor loans & default status).
-   - EMI Amortization Schedule Viewer.
-   - Loan Recovery / EMI Collection Counter.
-   - Defaulter List & Notice Generation.
-5. **Accounts & Day Book**:
-   - Real-time Cash Book & Day Book.
-   - Journal / Voucher Entry Modal.
-   - Trial Balance, P&L, Balance Sheet.
-   - EOD (End of Day) Cash Verification & Day Close.
-6. **Reports & Exports**:
-   - Passbook Print Utility.
-   - Excel export for Member List, Deposit Register, Loan Ledger.
-   - Statutory Audit Reports.
+- **Palette**: Warm off-white background (`#FAFBFA`), crisp white cards (`#FFFFFF`), subtle stone borders (`#E5E7EB`), charcoal typography (`#1F2937`), and **Sage Green (`#5A7A66`)** for primary actions, active states, and highlights.
+- **Clean Left Sidebar (6 Items)**:
+  1. **Overview**: Society totals, Profit & Loss card, This Month's Collection status, Pending/Overdue list.
+  2. **Members**: Searchable table -> click any member for full **Member 360°** history.
+  3. **Savings**: Quick deposit/withdrawal entry + monthly paid/pending tracker.
+  4. **Recurring Deposits**: All RDs, monthly installment entry with auto late-fee, maturity tracker *(+ optional FD tab when enabled in Settings)*.
+  5. **Loans**: All loans given, who borrowed, guarantors, EMI entry with auto fine, overdue view.
+  6. **Profit & Loss**: Income vs Expense breakdown, simple expense entry, net society P&L.
+  7. **Settings**: All fees, due dates, fine rules, and default interest rates.
 
 ---
 
-## 6. Implementation Milestones
+## 5. Step-by-Step Build & Review Plan
 
-| Milestone | Deliverables | Estimated Time |
-| :--- | :--- | :--- |
-| **M1: Project Setup & Auth** | Next.js project init, MongoDB connection, Auth, Admin Layout & Navigation | Day 1–2 |
-| **M2: Member & Share Desk** | Member registration, KYC, Share allocation, 360° profile, Share Certificate PDF | Day 3–5 |
-| **M3: Savings & Pigmy Desk** | Savings accounts, Deposit/Withdrawal counter, Thermal Receipt print, Pigmy Bulk Entry | Day 6–8 |
-| **M4: RD, FD & MIS Modules** | RD creation, monthly installments, FD bonds, MIS payouts, maturity calculations | Day 9–11 |
-| **M5: Loan Management System** | Loan application, Reducing/Flat EMI engine, EMI counter collection, NPA tracker | Day 12–15 |
-| **M6: Accounting & Reports** | Auto-vouchers, Cash/Day Book, Balance Sheet, Passbook printer, Excel/PDF exports | Day 16–18 |
-| **M7: Polish, Testing & Deployment** | Final testing with 500 mock member records, role checks, local/cloud setup | Day 19–20 |
+Each step is small, self-contained, and ends with a clear checkpoint so we can review before moving to the next step.
+
+| Step | Title | What Gets Built | What You Review |
+| :--- | :--- | :--- | :--- |
+| **Step 1** | **Project Setup, DB & App Shell** | Next.js + Tailwind CSS (Sage Green `#5A7A66` theme), MongoDB connection helper, minimalist sidebar layout, and placeholder routes. | App runs locally, connects to MongoDB, and the Sage Green minimalist look & navigation feel right. |
+| **Step 2** | **Simple Admin Login** | Single-admin login page (password/PIN via env), HTTP-only session cookie, route protection middleware, and logout. | Logging in, logging out, and verifying unauthenticated access redirects to login. |
+| **Step 3** | **Society Settings (Constants)** | `Settings` model + `/settings` page for Society Name, Joining Fee, Share Value, Min Shares, Monthly Due Day, Grace Days, Late Fee Rule, Default Rates, and FD toggle. | Changing any constant, saving, and confirming persistence across reloads. |
+| **Step 4** | **Member Registration & Directory** | `Member` model + `/members` searchable/filterable table + Add/Edit Member form (auto `MEM-001` ID, personal/nominee/KYC fields, initial shares, status). | Adding, searching, filtering, and editing members with accurate share totals. |
+| **Step 5** | **Member 360° Profile & Shares** | `/members/[id]` unified view: member details, share capital (add/surrender shares), and chronological transaction history. | Opening a member's 360° profile, updating shares, and seeing history update cleanly. |
+| **Step 6** | **Savings Accounts & Transactions** | `DepositAccount` & `Transaction` models + `/savings` desk: open SB account, one-by-one Deposit & Withdrawal entry (`Cash` / `Bank/UPI`), live balance updates. | Recording deposits/withdrawals and verifying updated balances on `/savings` and Member 360°. |
+| **Step 7** | **Monthly Tracker & Late-Fee Engine** | Auto late-fee calculator driven by `Settings` + Monthly Paid/Pending/Late view on `/savings` with editable fine override before saving. | Switching months, spotting pending/late members, and verifying auto-calculated fines. |
+| **Step 8** | **Recurring Deposits (RD) & Optional FD** | `/rd` page: create RDs, monthly installment entry with auto late-fee, Paid/Pending/Late installment grid, maturity/closure calculation (+ optional low-key FD tab if enabled in Settings). | Creating an RD, recording on-time & late installments, and checking maturity numbers. |
+| **Step 9** | **Loan Creation & EMI Schedule** | `Loan` model + Reducing/Flat EMI generator + `/loans` directory (borrower, guarantors, principal, remaining, status) + Record New Loan form. | Recording loans, inspecting generated EMI schedules, and seeing guarantor links in Member 360°. |
+| **Step 10** | **EMI Collection, Fines & Overdues** | `/loans/[id]` detail page: one-by-one EMI entry (Fine + Interest + Principal split), part-payment, early closure, and Overdue filter on `/loans`. | Recording EMIs (on-time & late), verifying principal reduction and overdue alerts. |
+| **Step 11** | **Expenses & Society Profit & Loss** | `Expense` model + `/pnl` page: log operational expenses/misc income and view live Society P&L filterable by Month, Financial Year, or All-Time. | Adding expenses and verifying P&L accurately sums interest, fines, fees, and expenses. |
+| **Step 12** | **Dashboard Overview & Final Polish** | `/` Overview page with all society KPIs (Members, Share Capital, Deposits, Loans Outstanding, Net P&L, Monthly Progress, Overdue Alerts) + final UI polish. | Full end-to-end walkthrough of the society's numbers from the main dashboard. |
