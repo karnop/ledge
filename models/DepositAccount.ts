@@ -1,4 +1,6 @@
 import mongoose, { Schema, type Model, type Types } from "mongoose";
+import { addMonthsToDate } from "@/lib/depositMath";
+import { getOrCreateSettings } from "@/models/Settings";
 import { Transaction } from "@/models/Transaction";
 
 export type DepositAccountType = "SAVINGS" | "RD" | "FD";
@@ -127,6 +129,22 @@ export async function recalculateSavingsBalance(
   }
 
   account.balance = Math.round(running * 100) / 100;
+
+  // Auto-convert 12-month RD to 24-month RD once 12 installments are completed
+  const totalPaidCount = (account.priorInstallmentsPaid || 0) + txs.length;
+  if (
+    account.type === "RD" &&
+    account.status === "ACTIVE" &&
+    account.tenureMonths === 12 &&
+    totalPaidCount >= 12
+  ) {
+    const settings = await getOrCreateSettings();
+    const scheme24 = settings.rdSchemes?.find((s) => s.tenureMonths === 24);
+    account.tenureMonths = 24;
+    account.interestRate = scheme24?.interestRate ?? 11;
+    account.maturityDate = addMonthsToDate(account.startDate, 24);
+  }
+
   await account.save();
   return account.balance;
 }
@@ -150,6 +168,22 @@ export async function recalculateRdBalance(
   }
 
   account.balance = Math.round(running * 100) / 100;
+
+  // Auto-convert 12-month RD to 24-month RD once 12 installments are completed
+  const totalPaidCount = (account.priorInstallmentsPaid || 0) + txs.length;
+  if (
+    account.type === "RD" &&
+    account.status === "ACTIVE" &&
+    account.tenureMonths === 12 &&
+    totalPaidCount >= 12
+  ) {
+    const settings = await getOrCreateSettings();
+    const scheme24 = settings.rdSchemes?.find((s) => s.tenureMonths === 24);
+    account.tenureMonths = 24;
+    account.interestRate = scheme24?.interestRate ?? 11;
+    account.maturityDate = addMonthsToDate(account.startDate, 24);
+  }
+
   await account.save();
   return account.balance;
 }

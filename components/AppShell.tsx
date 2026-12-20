@@ -14,8 +14,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
       <Sidebar />
-      <main className="min-h-screen lg:pl-60">
-        <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:px-10">
+      <main className="min-h-screen lg:pl-60 print:pl-0">
+        <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:px-10 print:max-w-none print:p-0">
           {children}
         </div>
       </main>

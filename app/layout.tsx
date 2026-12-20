@@ -1,12 +1,28 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/components/AppShell";
+import { connectDB } from "@/lib/mongodb";
+import { getOrCreateSettings } from "@/models/Settings";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Dhan Sanchay — Society Ledger",
-  description:
-    "Minimalist bookkeeping and management portal for a Thrift & Credit Cooperative Society.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  let societyName = "Dhan Sanchay TCCS";
+  try {
+    if (process.env.MONGODB_URI) {
+      await connectDB();
+      const settings = await getOrCreateSettings();
+      if (settings.societyName?.trim()) {
+        societyName = settings.societyName.trim();
+      }
+    }
+  } catch {
+    // Fallback cleanly during static build or offline startup
+  }
+
+  return {
+    title: societyName,
+    description: `Bookkeeping and management portal for ${societyName}.`,
+  };
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

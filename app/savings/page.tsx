@@ -1028,11 +1028,35 @@ function EditOpeningModal({
   const [interestRate, setInterestRate] = useState(account.interestRate);
   const [notes, setNotes] = useState(account.notes ?? "");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState("");
 
   const inAppNet = account.balance - account.openingBalance;
   const previewBalance =
     (Number.isFinite(openingBalance) ? openingBalance : 0) + inAppNet;
+
+  async function handleDeleteAccount() {
+    const ok = window.confirm(
+      `Delete savings account ${account.accountNo} (${account.memberId?.name ?? "member"}) and all its savings transactions? This cannot be undone.`
+    );
+    if (!ok) return;
+
+    setDeleting(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/savings/${account._id}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(data.error || "Failed to delete account.");
+      onSaved();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete account."
+      );
+      setDeleting(false);
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -1159,21 +1183,32 @@ function EditOpeningModal({
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <div className="flex items-center justify-between border-t border-border pt-3">
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-subtle"
+              onClick={handleDeleteAccount}
+              disabled={deleting || saving}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50"
             >
-              Cancel
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{deleting ? "Deleting…" : "Delete Account"}</span>
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-sage px-4 py-2 text-sm font-medium text-white hover:bg-sage-hover disabled:opacity-50"
-            >
-              {saving ? "Saving…" : "Save Opening Balance"}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-subtle"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving || deleting}
+                className="rounded-lg bg-sage px-4 py-2 text-sm font-medium text-white hover:bg-sage-hover disabled:opacity-50"
+              >
+                {saving ? "Saving…" : "Save Opening Balance"}
+              </button>
+            </div>
           </div>
         </form>
       </div>

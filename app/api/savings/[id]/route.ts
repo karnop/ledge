@@ -6,6 +6,7 @@ import {
   recalculateSavingsBalance,
   type DepositAccountStatus,
 } from "@/models/DepositAccount";
+import { Transaction } from "@/models/Transaction";
 
 export const dynamic = "force-dynamic";
 
@@ -82,6 +83,43 @@ export async function PUT(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to update account.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return NextResponse.json(
+        { error: "Invalid account ID." },
+        { status: 400 }
+      );
+    }
+
+    await connectDB();
+    const deleted = await DepositAccount.findOneAndDelete({
+      _id: id,
+      type: "SAVINGS",
+    });
+
+    if (!deleted) {
+      return NextResponse.json(
+        { error: "Savings account not found." },
+        { status: 404 }
+      );
+    }
+
+    await Transaction.deleteMany({ accountId: id });
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Failed to delete savings account.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

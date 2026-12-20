@@ -6,7 +6,7 @@ import { calculateFdMaturity, calculateRdMaturity } from "@/lib/depositMath";
 import { formatDate, formatINR, toDateInputValue } from "@/lib/format";
 import { calculateLateFee, type LateFeeConfig } from "@/lib/lateFee";
 import type { DepositAccountStatus } from "@/models/DepositAccount";
-import type { IRdScheme } from "@/models/Settings";
+import type { IRdScheme, RdInterestMethod } from "@/models/Settings";
 import type { PaymentMode } from "@/models/Transaction";
 
 export interface RdMemberOption {
@@ -52,6 +52,7 @@ function currentMonthValue(): string {
 export function NewRdModal({
   members,
   schemes,
+  rdInterestMethod,
   defaultRate,
   defaultTenure,
   onClose,
@@ -59,6 +60,7 @@ export function NewRdModal({
 }: {
   members: RdMemberOption[];
   schemes: IRdScheme[];
+  rdInterestMethod: RdInterestMethod;
   defaultRate: number;
   defaultTenure: number;
   onClose: () => void;
@@ -98,7 +100,8 @@ export function NewRdModal({
   const maturity = calculateRdMaturity(
     installmentAmount,
     interestRate,
-    tenureMonths
+    tenureMonths,
+    rdInterestMethod
   );
 
   async function handleSubmit(e: FormEvent) {
@@ -662,10 +665,13 @@ export function RdScheduleModal({
   const [notes, setNotes] = useState(account.notes ?? "");
 
   // Close/Mature state
-  const [closeAction, setCloseAction] = useState<"MATURE" | "CLOSE">("MATURE");
-  const [payoutAmount, setPayoutAmount] = useState(
-    account.projectedMaturity ?? account.balance
-  );
+  const [closeAction, setCloseAction] = useState<"MATURE" | "CLOSE">("CLOSE");
+  const [prematureInfo, setPrematureInfo] = useState<{
+    payoutAmount: number;
+    interestAwarded: number;
+    ruleLabel: string;
+  } | null>(null);
+  const [payoutAmount, setPayoutAmount] = useState(account.balance);
   const [closeDate, setCloseDate] = useState(toDateInputValue(new Date()));
   const [closeMode, setCloseMode] = useState<PaymentMode>("CASH");
   const [closeNote, setCloseNote] = useState("");
@@ -677,16 +683,34 @@ export function RdScheduleModal({
     let active = true;
     fetch(`/api/rd/${account._id}`)
       .then((r) => r.json())
-      .then((data: { schedule?: ScheduleItem[] }) => {
-        if (active) setSchedule(data.schedule ?? []);
-      })
+      .then(
+        (data: {
+          schedule?: ScheduleItem[];
+          prematurePayout?: {
+            payoutAmount: number;
+            interestAwarded: number;
+            ruleLabel: string;
+          };
+          monthsPaid?: number;
+        }) => {
+          if (!active) return;
+          setSchedule(data.schedule ?? []);
+          if (data.prematurePayout) {
+            setPrematureInfo(data.prematurePayout);
+            setPayoutAmount(data.prematurePayout.payoutAmount);
+            if ((data.monthsPaid ?? 0) >= account.tenureMonths) {
+              setCloseAction("MATURE");
+            }
+          }
+        }
+      )
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [account._id]);
+  }, [account._id, account.tenureMonths]);
 
   async function handleSaveEdit(e: FormEvent) {
     e.preventDefault();
@@ -1001,23 +1025,38 @@ export function RdScheduleModal({
                       : "text-muted hover:text-foreground"
                   }`}
                 >
-                  Maturity Payout
+                  Full Maturity Payout
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     setCloseAction("CLOSE");
-                    setPayoutAmount(account.balance);
+                    setPayoutAmount(
+                      prematureInfo?.payoutAmount ?? account.balance
+                    );
                   }}
                   className={`rounded-md py-1.5 text-xs font-medium ${
                     closeAction === "CLOSE"
-                      ? "bg-surface-subtle text-foreground"
+                      ? "bg-sage-soft text-sage"
                       : "text-muted hover:text-foreground"
                   }`}
                 >
                   Premature Closure
                 </button>
               </div>
+
+              {prematureInfo && closeAction === "CLOSE" && (
+                <div className="rounded-lg border border-sage-border bg-sage-soft px-3.5 py-2.5 text-xs text-sage tabular-nums">
+                  <p className="font-medium">{prematureInfo.ruleLabel}</p>
+                  <p className="mt-0.5 text-sage/85">
+                    Deposited {formatINR(account.balance)} + Interest{" "}
+                    {formatINR(prematureInfo.interestAwarded)} ={" "}
+                    <strong className="font-semibold">
+                      {formatINR(prematureInfo.payoutAmount)}
+                    </strong>
+                  </p>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div>

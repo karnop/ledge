@@ -1,16 +1,43 @@
 "use client";
 
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Lock } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [societyName, setSocietyName] = useState("Dhan Sanchay TCCS");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then((data: { societyName?: string }) => {
+        if (active && data.societyName?.trim()) {
+          setSocietyName(data.societyName.trim());
+          document.title = data.societyName.trim();
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const initials = (() => {
+    const words = societyName
+      .trim()
+      .split(/\s+/)
+      .filter((w) => w.length > 0 && !/^(the|of|and|&)$/i.test(w));
+    if (words.length === 0) return "DS";
+    if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  })();
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -51,10 +78,10 @@ function LoginForm() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center text-center">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-sage text-base font-semibold tracking-tight text-white">
-            DS
+            {initials}
           </div>
-          <h1 className="mt-4 text-lg font-semibold tracking-tight text-foreground">
-            Dhan Sanchay
+          <h1 className="mt-4 text-lg font-semibold leading-snug tracking-tight text-foreground break-words">
+            {societyName}
           </h1>
           <p className="mt-1 text-sm text-muted">
             Sign in to access society bookkeeping

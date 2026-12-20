@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {
   addMonthsToDate,
   calculateRdMaturity,
+  calculateRdPrematurePayout,
   generateRdMonths,
 } from "@/lib/depositMath";
 import { calculateLateFee, type LateFeeConfig } from "@/lib/lateFee";
@@ -131,14 +132,33 @@ export async function GET(
     const maturity = calculateRdMaturity(
       account.installmentAmount,
       account.interestRate,
-      account.tenureMonths
+      account.tenureMonths,
+      settings.rdInterestMethod
     );
+
+    const scheme12 = settings.rdSchemes?.find((s) => s.tenureMonths === 12);
+    const rate12 = scheme12?.interestRate ?? 10;
+    const monthsPaid =
+      (account.priorInstallmentsPaid || 0) +
+      txs.filter((t) => t.category === "RD_INSTALLMENT").length;
+
+    const prematurePayout = calculateRdPrematurePayout({
+      totalDeposited: account.balance,
+      installmentAmount: account.installmentAmount,
+      monthsPaid,
+      tenureMonths: account.tenureMonths,
+      rate12,
+      rateFull: account.interestRate,
+      method: settings.rdInterestMethod ?? "SIMPLE",
+    });
 
     return NextResponse.json({
       account,
       schedule,
       transactions: txs,
       maturity,
+      prematurePayout,
+      monthsPaid,
       lateFeeConfig,
     });
   } catch (error) {

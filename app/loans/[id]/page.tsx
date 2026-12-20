@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { formatDate, formatINR, toDateInputValue } from "@/lib/format";
-import { calculateLateFee, type LateFeeConfig } from "@/lib/lateFee";
+import { calculateLoanLateFee, type LateFeeConfig } from "@/lib/lateFee";
 import type { EmiStatus, LoanStatus, LoanType } from "@/models/Loan";
 import type { LoanCalculationMethod } from "@/models/Settings";
 import type { PaymentMode } from "@/models/Transaction";
@@ -234,10 +234,10 @@ export default function LoanDetailPage({
       ? 0
       : loan.schedule.filter((s) => {
           if (s.status !== "PENDING") return false;
-          return calculateLateFee({
+          return calculateLoanLateFee({
             forMonth: s.month,
             paymentDate: today,
-            dueAmount: s.totalDue,
+            remainingPrincipal: loan.outstandingPrincipal,
             config: lateFeeConfig,
           }).isLate;
         }).length;
@@ -446,10 +446,10 @@ export default function LoanDetailPage({
                 {loan.schedule.map((row) => {
                   const lateCheck =
                     row.status === "PENDING"
-                      ? calculateLateFee({
+                      ? calculateLoanLateFee({
                           forMonth: row.month,
                           paymentDate: today,
-                          dueAmount: row.totalDue,
+                          remainingPrincipal: loan.outstandingPrincipal,
                           config: lateFeeConfig,
                         })
                       : null;
@@ -712,6 +712,7 @@ export default function LoanDetailPage({
         <CollectEmiModal
           loanId={loan._id}
           loanNo={loan.loanNo}
+          remainingPrincipal={loan.outstandingPrincipal}
           emi={collectEmi}
           lateFeeConfig={lateFeeConfig}
           onClose={() => setCollectEmi(null)}
@@ -744,6 +745,7 @@ export default function LoanDetailPage({
 function CollectEmiModal({
   loanId,
   loanNo,
+  remainingPrincipal,
   emi,
   lateFeeConfig,
   onClose,
@@ -751,6 +753,7 @@ function CollectEmiModal({
 }: {
   loanId: string;
   loanNo: string;
+  remainingPrincipal: number;
   emi: EmiRow;
   lateFeeConfig: LateFeeConfig;
   onClose: () => void;
@@ -765,10 +768,10 @@ function CollectEmiModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const lateInfo = calculateLateFee({
+  const lateInfo = calculateLoanLateFee({
     forMonth: emi.month,
     paymentDate: date || new Date(),
-    dueAmount: emi.totalDue,
+    remainingPrincipal,
     config: lateFeeConfig,
   });
 

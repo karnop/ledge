@@ -1,3 +1,5 @@
+import type { RdInterestMethod } from "@/models/Settings";
+
 export function addMonthsToDate(start: Date | string, months: number): Date {
   const d = typeof start === "string" ? new Date(start) : new Date(start.getTime());
   const target = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + months, d.getUTCDate()));
@@ -7,7 +9,8 @@ export function addMonthsToDate(start: Date | string, months: number): Date {
 export function calculateRdMaturity(
   installmentAmount: number,
   annualRate: number,
-  tenureMonths: number
+  tenureMonths: number,
+  method: RdInterestMethod = "SIMPLE"
 ): { totalDeposited: number; maturityAmount: number; interestEarned: number } {
   const R = Math.max(0, Number.isFinite(installmentAmount) ? installmentAmount : 0);
   const nMonths = Math.max(0, Math.round(Number.isFinite(tenureMonths) ? tenureMonths : 0));
@@ -21,7 +24,15 @@ export function calculateRdMaturity(
     return { totalDeposited, maturityAmount: totalDeposited, interestEarned: 0 };
   }
 
-  // Standard Indian cooperative RD quarterly compounding formula
+  if (method === "SIMPLE") {
+    // Simple Interest RD: I = R * n(n+1) / (2 * 12) * (r / 100)
+    const interest = (R * nMonths * (nMonths + 1) * rate) / (2 * 12 * 100);
+    const interestEarned = Math.round(interest * 100) / 100;
+    const maturityAmount = Math.round((totalDeposited + interestEarned) * 100) / 100;
+    return { totalDeposited, maturityAmount, interestEarned };
+  }
+
+  // Quarterly compounded RD formula
   const i = rate / 400;
   const quarters = nMonths / 3;
   const maturity =
@@ -49,6 +60,57 @@ export function calculateFdMaturity(
   const maturityAmount = Math.round(maturity * 100) / 100;
   const interestEarned = Math.round((maturityAmount - P) * 100) / 100;
   return { maturityAmount, interestEarned };
+}
+
+export function calculateRdPrematurePayout(params: {
+  totalDeposited: number;
+  installmentAmount: number;
+  monthsPaid: number;
+  tenureMonths: number;
+  rate12: number;
+  rateFull: number;
+  method: RdInterestMethod;
+}): { payoutAmount: number; interestAwarded: number; ruleLabel: string } {
+  const {
+    totalDeposited,
+    installmentAmount,
+    monthsPaid,
+    tenureMonths,
+    rate12,
+    rateFull,
+    method,
+  } = params;
+
+  const deposited = Math.max(0, Math.round(totalDeposited * 100) / 100);
+
+  if (monthsPaid >= tenureMonths && tenureMonths > 0) {
+    const full = calculateRdMaturity(
+      installmentAmount,
+      rateFull,
+      tenureMonths,
+      method
+    );
+    return {
+      payoutAmount: Math.round((deposited + full.interestEarned) * 100) / 100,
+      interestAwarded: full.interestEarned,
+      ruleLabel: `Full ${tenureMonths}-month maturity interest @ ${rateFull}%`,
+    };
+  }
+
+  if (monthsPaid >= 12) {
+    const twelve = calculateRdMaturity(installmentAmount, rate12, 12, method);
+    return {
+      payoutAmount: Math.round((deposited + twelve.interestEarned) * 100) / 100,
+      interestAwarded: twelve.interestEarned,
+      ruleLabel: `${monthsPaid} months paid (13–23 rule: only 12-month interest @ ${rate12}%)`,
+    };
+  }
+
+  return {
+    payoutAmount: deposited,
+    interestAwarded: 0,
+    ruleLabel: `Under 12 months paid (${monthsPaid} mo): principal only, ₹0 interest`,
+  };
 }
 
 export function generateRdMonths(

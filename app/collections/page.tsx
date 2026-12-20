@@ -402,6 +402,11 @@ export default function MonthlyCollectionsPage() {
                               <Check className="h-3.5 w-3.5" />
                               {formatINR(row.savings.paidAmount)}
                             </span>
+                          ) : row.savings.status === "PARTIAL" ? (
+                            <span className="font-medium text-sky-700">
+                              {formatINR(row.savings.paidAmount)} /{" "}
+                              {formatINR(row.savings.dueAmount)}
+                            </span>
                           ) : (
                             <span
                               className={
@@ -429,6 +434,11 @@ export default function MonthlyCollectionsPage() {
                                   <span className="inline-flex items-center gap-1 font-medium text-sage">
                                     <Check className="h-3 w-3" />
                                     {formatINR(rd.paidAmount)}
+                                  </span>
+                                ) : rd.status === "PARTIAL" ? (
+                                  <span className="font-medium text-sky-700">
+                                    {formatINR(rd.paidAmount)} /{" "}
+                                    {formatINR(rd.dueAmount)}
                                   </span>
                                 ) : (
                                   <span

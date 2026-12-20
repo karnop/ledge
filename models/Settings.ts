@@ -2,6 +2,7 @@ import mongoose, { Schema, type Model } from "mongoose";
 
 export type LateFeeType = "FLAT" | "PER_DAY" | "PERCENT";
 export type LoanCalculationMethod = "REDUCING" | "FLAT";
+export type RdInterestMethod = "SIMPLE" | "QUARTERLY_COMPOUND";
 export type FeeType = "FLAT" | "PERCENT";
 
 export interface IRdScheme {
@@ -25,12 +26,14 @@ export interface ISettings {
   graceDays: number;
   lateFeeType: LateFeeType;
   lateFeeAmount: number;
+  loanLateFeePercent: number; // % of remaining principal per missed month (default 0.25)
   lateFeeStartMonth: string; // YYYY-MM
 
   // Default Interest Rates & Loan Terms
   defaultSavingsRate: number;
   defaultRdRate: number;
   defaultRdTenureMonths: number;
+  rdInterestMethod: RdInterestMethod;
   rdSchemes: IRdScheme[];
   defaultLoanRate: number;
   defaultLoanMethod: LoanCalculationMethod;
@@ -64,11 +67,13 @@ export const DEFAULT_SETTINGS: Omit<ISettings, "updatedAt" | "createdAt"> = {
   graceDays: 5,
   lateFeeType: "FLAT",
   lateFeeAmount: 50,
+  loanLateFeePercent: 0.25,
   lateFeeStartMonth: currentYearMonth(),
 
   defaultSavingsRate: 4,
   defaultRdRate: 10,
   defaultRdTenureMonths: 12,
+  rdInterestMethod: "SIMPLE",
   rdSchemes: [
     { tenureMonths: 12, interestRate: 10 },
     { tenureMonths: 24, interestRate: 11 },
@@ -119,6 +124,13 @@ const SettingsSchema = new Schema<ISettings>(
       default: DEFAULT_SETTINGS.lateFeeType,
     },
     lateFeeAmount: { type: Number, required: true, min: 0, default: DEFAULT_SETTINGS.lateFeeAmount },
+    loanLateFeePercent: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 100,
+      default: DEFAULT_SETTINGS.loanLateFeePercent,
+    },
     lateFeeStartMonth: {
       type: String,
       trim: true,
@@ -145,6 +157,12 @@ const SettingsSchema = new Schema<ISettings>(
       min: 1,
       max: 240,
       default: DEFAULT_SETTINGS.defaultRdTenureMonths,
+    },
+    rdInterestMethod: {
+      type: String,
+      enum: ["SIMPLE", "QUARTERLY_COMPOUND"],
+      required: true,
+      default: DEFAULT_SETTINGS.rdInterestMethod,
     },
     rdSchemes: {
       type: [
@@ -196,7 +214,9 @@ const SettingsSchema = new Schema<ISettings>(
 if (
   mongoose.models.Settings &&
   (!mongoose.models.Settings.schema.path("lateFeeStartMonth") ||
-    !mongoose.models.Settings.schema.path("rdSchemes"))
+    !mongoose.models.Settings.schema.path("rdSchemes") ||
+    !mongoose.models.Settings.schema.path("rdInterestMethod") ||
+    !mongoose.models.Settings.schema.path("loanLateFeePercent"))
 ) {
   delete mongoose.models.Settings;
 }
@@ -215,6 +235,12 @@ export async function getOrCreateSettings(): Promise<ISettings> {
     }
     if (!Array.isArray(doc.rdSchemes) || doc.rdSchemes.length === 0) {
       doc.rdSchemes = DEFAULT_SETTINGS.rdSchemes;
+    }
+    if (!doc.rdInterestMethod) {
+      doc.rdInterestMethod = DEFAULT_SETTINGS.rdInterestMethod;
+    }
+    if (doc.loanLateFeePercent === undefined || doc.loanLateFeePercent === null) {
+      doc.loanLateFeePercent = DEFAULT_SETTINGS.loanLateFeePercent;
     }
   }
   return doc;

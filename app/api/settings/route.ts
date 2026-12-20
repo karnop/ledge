@@ -6,6 +6,7 @@ import {
   type FeeType,
   type LateFeeType,
   type LoanCalculationMethod,
+  type RdInterestMethod,
 } from "@/models/Settings";
 
 export const dynamic = "force-dynamic";
@@ -77,6 +78,12 @@ export async function PUT(request: Request) {
       monthlyDueDay: parseNumber(body.monthlyDueDay, "Monthly Due Day", 1, 28),
       graceDays: parseNumber(body.graceDays, "Grace Period (days)", 0, 30),
       lateFeeAmount: parseNumber(body.lateFeeAmount, "Late Fee Amount", 0),
+      loanLateFeePercent: parseNumber(
+        body.loanLateFeePercent ?? 0.25,
+        "Loan Late Fine (%)",
+        0,
+        100
+      ),
       defaultSavingsRate: parseNumber(
         body.defaultSavingsRate,
         "Default Savings Rate",
@@ -133,6 +140,25 @@ export async function PUT(request: Request) {
         { status: 400 }
       );
     }
+
+    if (
+      defaultLoanProcessingFeeType === "PERCENT" &&
+      numericChecks.defaultLoanProcessingFee.ok &&
+      numericChecks.defaultLoanProcessingFee.value > 100
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Loan Processing Fee cannot exceed 100% when Fee Mode is set to %. Switch Fee Mode to Flat ₹ for fixed rupee fees.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const rdInterestMethod: RdInterestMethod =
+      body.rdInterestMethod === "QUARTERLY_COMPOUND"
+        ? "QUARTERLY_COMPOUND"
+        : "SIMPLE";
 
     const enableFdModule = Boolean(body.enableFdModule);
     const lateFeeStartMonth =
@@ -194,12 +220,16 @@ export async function PUT(request: Request) {
       lateFeeAmount: numericChecks.lateFeeAmount.ok
         ? numericChecks.lateFeeAmount.value
         : 0,
+      loanLateFeePercent: numericChecks.loanLateFeePercent.ok
+        ? numericChecks.loanLateFeePercent.value
+        : 0.25,
       lateFeeStartMonth,
       defaultSavingsRate: numericChecks.defaultSavingsRate.ok
         ? numericChecks.defaultSavingsRate.value
         : 0,
       defaultRdRate: rdSchemes[0]?.interestRate ?? 10,
       defaultRdTenureMonths: rdSchemes[0]?.tenureMonths ?? 12,
+      rdInterestMethod,
       rdSchemes,
       defaultLoanRate: numericChecks.defaultLoanRate.ok
         ? numericChecks.defaultLoanRate.value

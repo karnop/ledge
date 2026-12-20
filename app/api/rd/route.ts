@@ -71,7 +71,8 @@ export async function GET() {
       const maturity = calculateRdMaturity(
         acc.installmentAmount,
         acc.interestRate,
-        acc.tenureMonths
+        acc.tenureMonths,
+        settings.rdInterestMethod
       );
       if (acc.status === "ACTIVE") {
         activeRds += 1;
@@ -127,6 +128,7 @@ export async function GET() {
         defaultRdRate: settings.rdSchemes?.[0]?.interestRate ?? settings.defaultRdRate,
         defaultRdTenureMonths:
           settings.rdSchemes?.[0]?.tenureMonths ?? settings.defaultRdTenureMonths,
+        rdInterestMethod: settings.rdInterestMethod ?? "SIMPLE",
         rdSchemes: settings.rdSchemes ?? [
           { tenureMonths: 12, interestRate: 10 },
           { tenureMonths: 24, interestRate: 11 },
@@ -265,6 +267,12 @@ export async function POST(request: Request) {
       );
     }
 
+    const autoConverted = tenureMonths === 12 && priorInstallmentsPaid >= 12;
+    const scheme24 = settings.rdSchemes?.find((s) => s.tenureMonths === 24);
+    const finalTenure = autoConverted ? 24 : tenureMonths;
+    const finalRate = autoConverted ? (scheme24?.interestRate ?? 11) : interestRate;
+    const finalMaturityDate = addMonthsToDate(startDate, finalTenure);
+
     const accountNo = await generateNextAccountNo("RD");
     const created = await DepositAccount.create({
       accountNo,
@@ -273,12 +281,12 @@ export async function POST(request: Request) {
       openingBalance: Math.round(openingBalance * 100) / 100,
       openingBalanceDate: openingBalance > 0 ? startDate : null,
       balance: Math.round(openingBalance * 100) / 100,
-      interestRate,
+      interestRate: finalRate,
       installmentAmount: Math.round(installmentAmount * 100) / 100,
-      tenureMonths,
+      tenureMonths: finalTenure,
       priorInstallmentsPaid,
       startDate,
-      maturityDate,
+      maturityDate: finalMaturityDate,
       status: "ACTIVE",
       notes,
     });

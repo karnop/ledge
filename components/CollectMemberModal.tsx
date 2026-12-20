@@ -3,16 +3,21 @@
 import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { formatINR, toDateInputValue } from "@/lib/format";
-import { calculateLateFee, type LateFeeConfig } from "@/lib/lateFee";
+import {
+  calculateLateFee,
+  calculateLoanLateFee,
+  type LateFeeConfig,
+} from "@/lib/lateFee";
 import type { PaymentMode } from "@/models/Transaction";
 
 export interface CollectionSavingsItem {
   accountId: string;
   accountNo: string;
   dueAmount: number;
+  remainingAmount: number;
   paidAmount: number;
   finePaid: number;
-  status: "PAID" | "PENDING" | "LATE";
+  status: "PAID" | "PARTIAL" | "PENDING" | "LATE";
   suggestedFine: number;
   daysLate: number;
 }
@@ -21,9 +26,10 @@ export interface CollectionRdItem {
   accountId: string;
   accountNo: string;
   dueAmount: number;
+  remainingAmount: number;
   paidAmount: number;
   finePaid: number;
-  status: "PAID" | "PRIOR" | "PENDING" | "LATE";
+  status: "PAID" | "PARTIAL" | "PRIOR" | "PENDING" | "LATE";
   suggestedFine: number;
   daysLate: number;
 }
@@ -32,6 +38,7 @@ export interface CollectionLoanItem {
   loanId: string;
   loanNo: string;
   emiNo: number;
+  outstandingPrincipal: number;
   principalDue: number;
   interestDue: number;
   totalDue: number;
@@ -76,11 +83,14 @@ export function CollectMemberModal({
 }) {
   const unpaidSavings =
     row.savings &&
-    (row.savings.status === "PENDING" || row.savings.status === "LATE")
+    (row.savings.status === "PENDING" ||
+      row.savings.status === "LATE" ||
+      row.savings.status === "PARTIAL")
       ? row.savings
       : null;
   const unpaidRds = row.rds.filter(
-    (r) => r.status === "PENDING" || r.status === "LATE"
+    (r) =>
+      r.status === "PENDING" || r.status === "LATE" || r.status === "PARTIAL"
   );
   const unpaidLoans = row.loanEmis.filter(
     (l) => l.status === "PENDING" || l.status === "LATE"
@@ -92,7 +102,9 @@ export function CollectMemberModal({
 
   // Savings state
   const [sbChecked, setSbChecked] = useState(Boolean(unpaidSavings));
-  const [sbAmount, setSbAmount] = useState(unpaidSavings?.dueAmount ?? 0);
+  const [sbAmount, setSbAmount] = useState(
+    unpaidSavings ? unpaidSavings.remainingAmount || unpaidSavings.dueAmount : 0
+  );
   const [sbFineOverride, setSbFineOverride] = useState<number | null>(null);
 
   // RDs state keyed by accountId
@@ -100,7 +112,9 @@ export function CollectMemberModal({
     Object.fromEntries(unpaidRds.map((r) => [r.accountId, true]))
   );
   const [rdAmounts, setRdAmounts] = useState<Record<string, number>>(() =>
-    Object.fromEntries(unpaidRds.map((r) => [r.accountId, r.dueAmount]))
+    Object.fromEntries(
+      unpaidRds.map((r) => [r.accountId, r.remainingAmount || r.dueAmount])
+    )
   );
   const [rdFineOverrides, setRdFineOverrides] = useState<
     Record<string, number | null>
@@ -128,6 +142,15 @@ export function CollectMemberModal({
       forMonth: month,
       paymentDate: date || new Date(),
       dueAmount,
+      config: lateFeeConfig,
+    });
+  }
+
+  function autoLoanFine(remainingPrincipal: number) {
+    return calculateLoanLateFee({
+      forMonth: month,
+      paymentDate: date || new Date(),
+      remainingPrincipal,
       config: lateFeeConfig,
     });
   }
@@ -162,7 +185,7 @@ export function CollectMemberModal({
       loanFineOverrides[l.loanId] !== undefined &&
       loanFineOverrides[l.loanId] !== null
         ? (loanFineOverrides[l.loanId] as number)
-        : autoFine(l.totalDue).suggestedFine;
+        : autoLoanFine(l.outstandingPrincipal).suggestedFine;
     grandPrincipalOrDeposit += p + i;
     grandFines += fine;
   }
@@ -213,7 +236,7 @@ export function CollectMemberModal({
           loanFineOverrides[l.loanId] !== undefined &&
           loanFineOverrides[l.loanId] !== null
             ? (loanFineOverrides[l.loanId] as number)
-            : autoFine(l.totalDue).suggestedFine;
+            : autoLoanFine(l.outstandingPrincipal).suggestedFine;
         return {
           loanId: l.loanId,
           emiNo: l.emiNo,
@@ -477,7 +500,7 @@ export function CollectMemberModal({
             const checked = Boolean(loanChecked[loan.loanId]);
             const p = loanPrincipals[loan.loanId] ?? loan.principalDue;
             const i = loanInterests[loan.loanId] ?? loan.interestDue;
-            const info = autoFine(loan.totalDue);
+            const info = autoLoanFine(loan.outstandingPrincipal);
             const fine =
               loanFineOverrides[loan.loanId] !== undefined &&
               loanFineOverrides[loan.loanId] !== null

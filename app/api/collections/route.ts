@@ -1,8 +1,11 @@
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { generateRdMonths } from "@/lib/depositMath";
-import { calculateLateFee, type LateFeeConfig } from "@/lib/lateFee";
-import { generateLoanSchedule } from "@/lib/loanMath";
+import {
+  calculateLateFee,
+  calculateLoanLateFee,
+  type LateFeeConfig,
+} from "@/lib/lateFee";
 import { connectDB } from "@/lib/mongodb";
 import {
   DepositAccount,
@@ -29,7 +32,6 @@ function recalculateLoanTotals(loan: ILoan) {
   let principalSettled = 0;
   let interestCollected = 0;
   let finesCollected = 0;
-  const pendingRows = [];
 
   for (const row of loan.schedule) {
     if (row.status === "PRIOR") {
@@ -38,8 +40,6 @@ function recalculateLoanTotals(loan: ILoan) {
       principalSettled += row.principalPaid || 0;
       interestCollected += row.interestPaid || 0;
       finesCollected += row.finePaid || 0;
-    } else {
-      pendingRows.push(row);
     }
   }
 
@@ -50,31 +50,13 @@ function recalculateLoanTotals(loan: ILoan) {
   loan.totalInterestPaid = round2(interestCollected);
   loan.totalFinesPaid = round2(finesCollected);
 
-  if (loan.outstandingPrincipal <= 0 || pendingRows.length === 0) {
+  if (loan.outstandingPrincipal <= 0) {
     loan.outstandingPrincipal = 0;
     loan.status = "CLOSED";
     return;
   }
 
   loan.status = "ACTIVE";
-
-  const rebuilt = generateLoanSchedule({
-    principal: loan.outstandingPrincipal,
-    annualRate: loan.interestRate,
-    tenureMonths: pendingRows.length,
-    method: loan.calculationMethod,
-    startDate: loan.startDate,
-    dueDay: 10,
-    priorEmisPaid: 0,
-  });
-
-  for (let i = 0; i < pendingRows.length; i++) {
-    pendingRows[i].principalDue = rebuilt.schedule[i].principalDue;
-    pendingRows[i].interestDue = rebuilt.schedule[i].interestDue;
-    pendingRows[i].totalDue = rebuilt.schedule[i].totalDue;
-  }
-
-  loan.emiAmount = rebuilt.emiAmount;
 }
 
 export async function GET(request: Request) {
@@ -110,6 +92,7 @@ export async function GET(request: Request) {
       graceDays: settings.graceDays,
       lateFeeType: settings.lateFeeType,
       lateFeeAmount: settings.lateFeeAmount,
+      loanLateFeePercent: settings.loanLateFeePercent ?? 0.25,
       lateFeeStartMonth: settings.lateFeeStartMonth,
     };
 
@@ -181,11 +164,13 @@ export async function GET(request: Request) {
       let savings = null;
       if (sbAcc) {
         const paid = txByAccount.get(String(sbAcc._id));
-        if (paid) {
+        const sbDue = settings.defaultMonthlySavings;
+        if (paid && paid.paidAmount + 0.01 >= sbDue) {
           savings = {
             accountId: String(sbAcc._id),
             accountNo: sbAcc.accountNo,
-            dueAmount: settings.defaultMonthlySavings,
+            dueAmount: sbDue,
+            remainingAmount: 0,
             paidAmount: paid.paidAmount,
             finePaid: paid.finePaid,
             status: "PAID" as const,
@@ -193,19 +178,27 @@ export async function GET(request: Request) {
             daysLate: 0,
           };
         } else {
+          const paidSoFar = paid ? paid.paidAmount : 0;
+          const remaining = Math.max(0, round2(sbDue - paidSoFar));
           const check = calculateLateFee({
             forMonth: month,
             paymentDate: today,
-            dueAmount: settings.defaultMonthlySavings,
+            dueAmount: remaining,
             config: lateFeeConfig,
           });
           savings = {
             accountId: String(sbAcc._id),
             accountNo: sbAcc.accountNo,
-            dueAmount: settings.defaultMonthlySavings,
-            paidAmount: 0,
-            finePaid: 0,
-            status: check.isLate ? ("LATE" as const) : ("PENDING" as const),
+            dueAmount: sbDue,
+            remainingAmount: remaining,
+            paidAmount: paidSoFar,
+            finePaid: paid ? paid.finePaid : 0,
+            status:
+              paidSoFar > 0
+                ? ("PARTIAL" as const)
+                : check.isLate
+                ? ("LATE" as const)
+                : ("PENDING" as const),
             suggestedFine: check.suggestedFine,
             daysLate: check.daysLate,
           };
@@ -221,22 +214,24 @@ export async function GET(request: Request) {
         if (idx === -1) continue; // RD does not cover this month
 
         const paid = txByAccount.get(String(rd._id));
-        if (paid) {
+        if (paid && paid.paidAmount + 0.01 >= rd.installmentAmount) {
           rds.push({
             accountId: String(rd._id),
             accountNo: rd.accountNo,
             dueAmount: rd.installmentAmount,
+            remainingAmount: 0,
             paidAmount: paid.paidAmount,
             finePaid: paid.finePaid,
             status: "PAID" as const,
             suggestedFine: 0,
             daysLate: 0,
           });
-        } else if (idx < (rd.priorInstallmentsPaid || 0)) {
+        } else if (!paid && idx < (rd.priorInstallmentsPaid || 0)) {
           rds.push({
             accountId: String(rd._id),
             accountNo: rd.accountNo,
             dueAmount: rd.installmentAmount,
+            remainingAmount: 0,
             paidAmount: rd.installmentAmount,
             finePaid: 0,
             status: "PRIOR" as const,
@@ -244,19 +239,30 @@ export async function GET(request: Request) {
             daysLate: 0,
           });
         } else {
+          const paidSoFar = paid ? paid.paidAmount : 0;
+          const remaining = Math.max(
+            0,
+            round2(rd.installmentAmount - paidSoFar)
+          );
           const check = calculateLateFee({
             forMonth: month,
             paymentDate: today,
-            dueAmount: rd.installmentAmount,
+            dueAmount: remaining,
             config: lateFeeConfig,
           });
           rds.push({
             accountId: String(rd._id),
             accountNo: rd.accountNo,
             dueAmount: rd.installmentAmount,
-            paidAmount: 0,
-            finePaid: 0,
-            status: check.isLate ? ("LATE" as const) : ("PENDING" as const),
+            remainingAmount: remaining,
+            paidAmount: paidSoFar,
+            finePaid: paid ? paid.finePaid : 0,
+            status:
+              paidSoFar > 0
+                ? ("PARTIAL" as const)
+                : check.isLate
+                ? ("LATE" as const)
+                : ("PENDING" as const),
             suggestedFine: check.suggestedFine,
             daysLate: check.daysLate,
           });
@@ -275,6 +281,7 @@ export async function GET(request: Request) {
             loanId: String(loan._id),
             loanNo: loan.loanNo,
             emiNo: emi.emiNo,
+            outstandingPrincipal: loan.outstandingPrincipal,
             principalDue: emi.principalDue,
             interestDue: emi.interestDue,
             totalDue: emi.totalDue,
@@ -288,16 +295,17 @@ export async function GET(request: Request) {
             daysLate: 0,
           });
         } else {
-          const check = calculateLateFee({
+          const check = calculateLoanLateFee({
             forMonth: month,
             paymentDate: today,
-            dueAmount: emi.totalDue,
+            remainingPrincipal: loan.outstandingPrincipal,
             config: lateFeeConfig,
           });
           loanEmis.push({
             loanId: String(loan._id),
             loanNo: loan.loanNo,
             emiNo: emi.emiNo,
+            outstandingPrincipal: loan.outstandingPrincipal,
             principalDue: emi.principalDue,
             interestDue: emi.interestDue,
             totalDue: emi.totalDue,
@@ -312,9 +320,29 @@ export async function GET(request: Request) {
 
       // Compute member-level status & totals
       const allItems = [
-        ...(savings ? [{ status: savings.status, due: savings.dueAmount, paid: savings.paidAmount, fine: savings.finePaid }] : []),
-        ...rds.map((r) => ({ status: r.status, due: r.dueAmount, paid: r.paidAmount, fine: r.finePaid })),
-        ...loanEmis.map((l) => ({ status: l.status, due: l.totalDue, paid: l.paidAmount, fine: l.finePaid })),
+        ...(savings
+          ? [
+              {
+                status: savings.status,
+                remaining: savings.remainingAmount,
+                paid: savings.paidAmount,
+                fine: savings.finePaid,
+              },
+            ]
+          : []),
+        ...rds.map((r) => ({
+          status: r.status,
+          remaining: r.remainingAmount,
+          paid: r.paidAmount,
+          fine: r.finePaid,
+        })),
+        ...loanEmis.map((l) => ({
+          status: l.status,
+          remaining:
+            l.status === "PENDING" || l.status === "LATE" ? l.totalDue : 0,
+          paid: l.paidAmount,
+          fine: l.finePaid,
+        })),
       ];
 
       let status: "NONE" | "PAID" | "PARTIAL" | "PENDING" | "LATE" = "NONE";
@@ -322,12 +350,13 @@ export async function GET(request: Request) {
         const settled = allItems.filter(
           (i) => i.status === "PAID" || i.status === "PRIOR"
         ).length;
+        const anyPartial = allItems.some((i) => i.status === "PARTIAL");
         const anyLate = allItems.some((i) => i.status === "LATE");
 
         if (settled === allItems.length) {
           status = "PAID";
           paidCount += 1;
-        } else if (settled > 0) {
+        } else if (settled > 0 || anyPartial) {
           status = "PARTIAL";
           partialCount += 1;
         } else if (anyLate) {
@@ -340,15 +369,14 @@ export async function GET(request: Request) {
       }
 
       const memberCollected = round2(
-        allItems.reduce((s, i) => s + (i.status === "PAID" ? i.paid : 0), 0)
+        allItems.reduce(
+          (s, i) => s + (i.status === "PAID" || i.status === "PARTIAL" ? i.paid : 0),
+          0
+        )
       );
       const memberFines = round2(allItems.reduce((s, i) => s + i.fine, 0));
       const memberRemaining = round2(
-        allItems.reduce(
-          (s, i) =>
-            s + (i.status === "PENDING" || i.status === "LATE" ? i.due : 0),
-          0
-        )
+        allItems.reduce((s, i) => s + i.remaining, 0)
       );
 
       totalCollected = round2(totalCollected + memberCollected);

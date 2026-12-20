@@ -41,6 +41,7 @@ export async function GET(
         graceDays: settings.graceDays,
         lateFeeType: settings.lateFeeType,
         lateFeeAmount: settings.lateFeeAmount,
+        loanLateFeePercent: settings.loanLateFeePercent ?? 0.25,
         lateFeeStartMonth: settings.lateFeeStartMonth,
       },
     });

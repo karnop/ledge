@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
-import { generateLoanSchedule } from "@/lib/loanMath";
 import { connectDB } from "@/lib/mongodb";
 import { Loan, type ILoan } from "@/models/Loan";
 import { Transaction, type PaymentMode } from "@/models/Transaction";
@@ -20,7 +19,6 @@ function recalculateLoanTotals(loan: ILoan) {
   let principalSettled = 0;
   let interestCollected = 0;
   let finesCollected = 0;
-  const pendingRows = [];
 
   for (const row of loan.schedule) {
     if (row.status === "PRIOR") {
@@ -29,8 +27,6 @@ function recalculateLoanTotals(loan: ILoan) {
       principalSettled += row.principalPaid || 0;
       interestCollected += row.interestPaid || 0;
       finesCollected += row.finePaid || 0;
-    } else {
-      pendingRows.push(row);
     }
   }
 
@@ -41,32 +37,13 @@ function recalculateLoanTotals(loan: ILoan) {
   loan.totalInterestPaid = round2(interestCollected);
   loan.totalFinesPaid = round2(finesCollected);
 
-  if (loan.outstandingPrincipal <= 0 || pendingRows.length === 0) {
+  if (loan.outstandingPrincipal <= 0) {
     loan.outstandingPrincipal = 0;
     loan.status = "CLOSED";
     return;
   }
 
   loan.status = "ACTIVE";
-
-  // Deterministically rebalance all remaining PENDING rows to match outstandingPrincipal
-  const rebuilt = generateLoanSchedule({
-    principal: loan.outstandingPrincipal,
-    annualRate: loan.interestRate,
-    tenureMonths: pendingRows.length,
-    method: loan.calculationMethod,
-    startDate: loan.startDate,
-    dueDay: 10,
-    priorEmisPaid: 0,
-  });
-
-  for (let i = 0; i < pendingRows.length; i++) {
-    pendingRows[i].principalDue = rebuilt.schedule[i].principalDue;
-    pendingRows[i].interestDue = rebuilt.schedule[i].interestDue;
-    pendingRows[i].totalDue = rebuilt.schedule[i].totalDue;
-  }
-
-  loan.emiAmount = rebuilt.emiAmount;
 }
 
 export async function POST(

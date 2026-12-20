@@ -21,7 +21,7 @@ import {
 import { formatDate, formatINR } from "@/lib/format";
 import type { LateFeeConfig } from "@/lib/lateFee";
 import type { DepositAccountStatus } from "@/models/DepositAccount";
-import type { IRdScheme } from "@/models/Settings";
+import type { IRdScheme, RdInterestMethod } from "@/models/Settings";
 
 interface RdSummary {
   activeRds: number;
@@ -35,6 +35,7 @@ interface RdSummary {
 interface RdDefaults {
   defaultRdRate: number;
   defaultRdTenureMonths: number;
+  rdInterestMethod: RdInterestMethod;
   rdSchemes: IRdScheme[];
   defaultFdRate: number;
   enableFdModule: boolean;
@@ -63,6 +64,7 @@ export default function RecurringDepositsPage() {
   const [defaults, setDefaults] = useState<RdDefaults>({
     defaultRdRate: 10,
     defaultRdTenureMonths: 12,
+    rdInterestMethod: "SIMPLE",
     rdSchemes: [
       { tenureMonths: 12, interestRate: 10 },
       { tenureMonths: 24, interestRate: 11 },
@@ -596,6 +598,7 @@ export default function RecurringDepositsPage() {
         <NewRdModal
           members={members}
           schemes={defaults.rdSchemes}
+          rdInterestMethod={defaults.rdInterestMethod}
           defaultRate={defaults.defaultRdRate}
           defaultTenure={defaults.defaultRdTenureMonths}
           onClose={() => setNewRdOpen(false)}

@@ -5,6 +5,7 @@ export interface LateFeeConfig {
   graceDays: number;
   lateFeeType: LateFeeType;
   lateFeeAmount: number;
+  loanLateFeePercent?: number; // % of remaining principal per missed month
   lateFeeStartMonth?: string; // YYYY-MM — months before this incur ₹0 fine
 }
 
@@ -131,6 +132,75 @@ export function calculateLateFee(params: {
       rawFine = (Math.max(0, dueAmount) * config.lateFeeAmount) / 100;
     }
   }
+
+  return {
+    isLate: true,
+    beforeStart: false,
+    daysLate,
+    suggestedFine: Math.round(rawFine * 100) / 100,
+    dueDate: formatIsoDate(dates.dueDate),
+    cutoffDate: formatIsoDate(dates.cutoffDate),
+  };
+}
+
+export function calculateLoanLateFee(params: {
+  forMonth: string;
+  paymentDate: string | Date;
+  remainingPrincipal: number;
+  config: LateFeeConfig;
+}): LateFeeResult {
+  const { forMonth, paymentDate, remainingPrincipal, config } = params;
+  const dates = getDueAndCutoffDates(
+    forMonth,
+    config.monthlyDueDay,
+    config.graceDays
+  );
+
+  if (!dates) {
+    return {
+      isLate: false,
+      beforeStart: false,
+      daysLate: 0,
+      suggestedFine: 0,
+      dueDate: "",
+      cutoffDate: "",
+    };
+  }
+
+  if (
+    config.lateFeeStartMonth &&
+    /^\d{4}-\d{2}$/.test(config.lateFeeStartMonth) &&
+    forMonth < config.lateFeeStartMonth
+  ) {
+    return {
+      isLate: false,
+      beforeStart: true,
+      daysLate: 0,
+      suggestedFine: 0,
+      dueDate: formatIsoDate(dates.dueDate),
+      cutoffDate: formatIsoDate(dates.cutoffDate),
+    };
+  }
+
+  const paid = parseDateOnly(paymentDate);
+  const diffMs = paid.getTime() - dates.cutoffDate.getTime();
+  const daysLate = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+
+  if (daysLate <= 0) {
+    return {
+      isLate: false,
+      beforeStart: false,
+      daysLate: 0,
+      suggestedFine: 0,
+      dueDate: formatIsoDate(dates.dueDate),
+      cutoffDate: formatIsoDate(dates.cutoffDate),
+    };
+  }
+
+  const pct =
+    config.loanLateFeePercent !== undefined ? config.loanLateFeePercent : 0.25;
+  const rawFine =
+    pct > 0 ? (Math.max(0, remainingPrincipal) * pct) / 100 : 0;
 
   return {
     isLate: true,

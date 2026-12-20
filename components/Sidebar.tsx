@@ -11,6 +11,7 @@ import {
   CalendarClock,
   HandCoins,
   TrendingUp,
+  Calculator,
   Settings,
   LogOut,
   Menu,
@@ -25,6 +26,7 @@ const navItems = [
   { href: "/rd", label: "Recurring Deposits", icon: CalendarClock },
   { href: "/loans", label: "Loans", icon: HandCoins },
   { href: "/pnl", label: "Profit & Loss", icon: TrendingUp },
+  { href: "/calculator", label: "Calculator", icon: Calculator },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -37,8 +39,19 @@ const statusMeta: Record<DbStatus, { dot: string; label: string }> = {
   error: { dot: "bg-rose-500", label: "DB connection error" },
 };
 
+function getInitials(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0 && !/^(the|of|and|&)$/i.test(w));
+  if (words.length === 0) return "DS";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
 function SidebarContent({
   pathname,
+  societyName,
   dbStatus,
   dbMessage,
   signingOut,
@@ -46,6 +59,7 @@ function SidebarContent({
   onNavigate,
 }: {
   pathname: string;
+  societyName: string;
   dbStatus: DbStatus;
   dbMessage: string;
   signingOut: boolean;
@@ -57,18 +71,23 @@ function SidebarContent({
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 
+  const initials = getInitials(societyName);
+
   return (
     <div className="flex h-full flex-col justify-between bg-surface">
-      <div>
-        <div className="flex items-center gap-2.5 border-b border-border px-5 py-5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sage text-sm font-semibold tracking-tight text-white">
-            DS
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          className="flex items-start gap-2.5 border-b border-border px-4 py-4"
+          title={societyName}
+        >
+          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sage text-xs font-semibold tracking-tight text-white">
+            {initials}
           </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold tracking-tight text-foreground">
-              Dhan Sanchay
+          <div className="min-w-0 flex-1">
+            <p className="line-clamp-3 text-[13px] font-semibold leading-snug tracking-tight text-foreground break-words">
+              {societyName}
             </p>
-            <p className="truncate text-[11px] text-muted">Society Ledger</p>
+            <p className="mt-0.5 text-[11px] text-muted">Society Ledger</p>
           </div>
         </div>
 
@@ -100,7 +119,10 @@ function SidebarContent({
         </nav>
       </div>
 
-      <div className="space-y-3 border-t border-border px-5 py-4" title={dbMessage}>
+      <div
+        className="space-y-3 border-t border-border px-5 py-4"
+        title={dbMessage}
+      >
         <div className="flex items-center gap-2 text-xs text-muted">
           <span
             className={`h-2 w-2 shrink-0 rounded-full ${statusMeta[dbStatus].dot}`}
@@ -130,6 +152,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [societyName, setSocietyName] = useState("Dhan Sanchay TCCS");
   const [dbStatus, setDbStatus] = useState<DbStatus>("checking");
   const [dbMessage, setDbMessage] = useState("");
   const [signingOut, setSigningOut] = useState(false);
@@ -152,6 +175,10 @@ export function Sidebar() {
       .then((data) => {
         if (!active) return;
         setDbMessage(typeof data.message === "string" ? data.message : "");
+        if (typeof data.societyName === "string" && data.societyName.trim()) {
+          setSocietyName(data.societyName.trim());
+          document.title = data.societyName.trim();
+        }
         if (data.status === "connected") setDbStatus("connected");
         else if (data.status === "not_configured") setDbStatus("not_configured");
         else setDbStatus("error");
@@ -162,28 +189,42 @@ export function Sidebar() {
           setDbMessage("Failed to reach /api/health");
         }
       });
+
+    function onSettingsUpdated(e: Event) {
+      const custom = e as CustomEvent<{ societyName?: string }>;
+      const next = custom.detail?.societyName?.trim();
+      if (next) {
+        setSocietyName(next);
+        document.title = next;
+      }
+    }
+
+    window.addEventListener("society-settings-updated", onSettingsUpdated);
     return () => {
       active = false;
+      window.removeEventListener("society-settings-updated", onSettingsUpdated);
     };
   }, []);
+
+  const initials = getInitials(societyName);
 
   return (
     <>
       {/* Mobile Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-4 py-3 lg:hidden">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-sage text-xs font-semibold text-white">
-            DS
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3 lg:hidden print:hidden">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sage text-xs font-semibold text-white">
+            {initials}
           </div>
-          <span className="text-sm font-semibold tracking-tight text-foreground">
-            Dhan Sanchay
+          <span className="line-clamp-2 text-xs font-semibold leading-tight tracking-tight text-foreground break-words">
+            {societyName}
           </span>
         </div>
         <button
           type="button"
           onClick={() => setMobileOpen(!mobileOpen)}
           aria-label="Toggle navigation"
-          className="rounded-md p-1.5 text-muted hover:bg-surface-subtle hover:text-foreground"
+          className="shrink-0 rounded-md p-1.5 text-muted hover:bg-surface-subtle hover:text-foreground"
         >
           {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -196,9 +237,10 @@ export function Sidebar() {
             className="fixed inset-0 bg-foreground/20 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="fixed inset-y-0 left-0 z-50 w-60 border-r border-border bg-surface">
+          <aside className="fixed inset-y-0 left-0 z-50 w-64 border-r border-border bg-surface">
             <SidebarContent
               pathname={pathname}
+              societyName={societyName}
               dbStatus={dbStatus}
               dbMessage={dbMessage}
               signingOut={signingOut}
@@ -210,9 +252,10 @@ export function Sidebar() {
       )}
 
       {/* Desktop Fixed Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:block lg:w-60 lg:border-r lg:border-border">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-20 lg:block lg:w-60 lg:border-r lg:border-border print:hidden">
         <SidebarContent
           pathname={pathname}
+          societyName={societyName}
           dbStatus={dbStatus}
           dbMessage={dbMessage}
           signingOut={signingOut}

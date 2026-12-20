@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
+import { getOrCreateSettings } from "@/models/Settings";
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +31,18 @@ export async function GET() {
 
   try {
     const conn = await connectDB();
+    let societyName = "Dhan Sanchay TCCS";
+    try {
+      const settings = await getOrCreateSettings();
+      if (settings.societyName) societyName = settings.societyName;
+    } catch {
+      // Keep default if settings lookup fails
+    }
     return NextResponse.json({
       ok: true,
       status: "connected",
       database: conn.connection.name,
+      societyName,
       message: `Connected to ${conn.connection.name}`,
     });
   } catch (error) {
