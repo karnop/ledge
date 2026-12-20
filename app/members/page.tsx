@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Pencil, Plus, Search, Users } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Skeleton } from "@/components/Skeleton";
 import {
   MemberFormModal,
   type MemberDefaults,
@@ -144,29 +145,48 @@ export default function MembersPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Total Members
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {summary.total}
-            <span className="ml-1.5 text-xs font-normal text-muted">/ 500</span>
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-20" />
+            ) : (
+              <>
+                {summary.total}
+                <span className="ml-1.5 text-xs font-normal text-muted">
+                  / 500
+                </span>
+              </>
+            )}
+          </div>
         </div>
         <div className="rounded-xl border border-border bg-surface p-5">
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Active Members
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {summary.active}
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? <Skeleton className="h-8 w-16" /> : summary.active}
+          </div>
         </div>
         <div className="rounded-xl border border-border bg-surface p-5">
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Total Share Capital
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {formatINR(summary.totalShareCapital)}
-          </p>
-          <p className="mt-0.5 text-xs text-muted tabular-nums">
-            {summary.totalShares} shares @ {formatINR(summary.shareFaceValue)}
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(summary.totalShareCapital)
+            )}
+          </div>
+          <div className="mt-0.5 text-xs text-muted tabular-nums">
+            {loading ? (
+              <Skeleton className="h-3.5 w-28" />
+            ) : (
+              <>
+                {summary.totalShares} shares @{" "}
+                {formatINR(summary.shareFaceValue)}
+              </>
+            )}
+          </div>
         </div>
       </section>
 

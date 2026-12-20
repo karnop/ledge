@@ -10,6 +10,7 @@ import {
   Search,
 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Skeleton } from "@/components/Skeleton";
 import {
   CollectRdInstallmentModal,
   NewFdModal,
@@ -213,20 +214,30 @@ export default function RecurringDepositsPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Active RDs
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {summary.activeRds}
-            <span className="ml-1.5 text-xs font-normal text-muted">
-              / {summary.totalRds} total
-            </span>
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-20" />
+            ) : (
+              <>
+                {summary.activeRds}
+                <span className="ml-1.5 text-xs font-normal text-muted">
+                  / {summary.totalRds} total
+                </span>
+              </>
+            )}
+          </div>
         </div>
         <div className="rounded-xl border border-border bg-surface p-5">
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Total RD Deposited
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {formatINR(summary.totalRdDeposited)}
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(summary.totalRdDeposited)
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             Prior balances + recorded installments
           </p>
@@ -235,9 +246,13 @@ export default function RecurringDepositsPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Projected Active Maturity
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {formatINR(summary.totalRdProjectedMaturity)}
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(summary.totalRdProjectedMaturity)
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             At full tenure completion
           </p>

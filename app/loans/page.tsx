@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, HandCoins, Plus, Search } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Skeleton } from "@/components/Skeleton";
 import {
   NewLoanModal,
   type LoanDefaults,
@@ -188,40 +189,54 @@ export default function LoansPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Active Loans
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {summary.activeLoans}
-            <span className="ml-1.5 text-xs font-normal text-muted">
-              / {summary.totalLoans} total
-            </span>
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-20" />
+            ) : (
+              <>
+                {summary.activeLoans}
+                <span className="ml-1.5 text-xs font-normal text-muted">
+                  / {summary.totalLoans} total
+                </span>
+              </>
+            )}
+          </div>
         </div>
         <div className="rounded-xl border border-border bg-surface p-5">
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Total Disbursed
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {formatINR(summary.totalDisbursed)}
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(summary.totalDisbursed)
+            )}
+          </div>
         </div>
         <div className="rounded-xl border border-border bg-surface p-5">
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Principal Outstanding
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {formatINR(summary.totalOutstanding)}
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(summary.totalOutstanding)
+            )}
+          </div>
         </div>
         <div className="rounded-xl border border-border bg-surface p-5">
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Overdue Loans
           </p>
-          <p
+          <div
             className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${
               summary.overdueLoans > 0 ? "text-amber-700" : "text-foreground"
             }`}
           >
-            {summary.overdueLoans}
-          </p>
+            {loading ? <Skeleton className="h-8 w-14" /> : summary.overdueLoans}
+          </div>
         </div>
       </section>
 

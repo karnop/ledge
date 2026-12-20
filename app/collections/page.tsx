@@ -10,6 +10,7 @@ import {
   Search,
 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Skeleton } from "@/components/Skeleton";
 import {
   CollectMemberModal,
   type MemberCollectionRow,
@@ -230,46 +231,58 @@ export default function MonthlyCollectionsPage() {
         </div>
 
         <div className="mt-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted tabular-nums">
-            <span>
-              <strong className="font-semibold text-foreground">
-                {summary.paidCount} / {summary.totalMembers}
-              </strong>{" "}
-              fully paid ({paidPercent}%)
-              {summary.partialCount > 0 && (
-                <span className="ml-2 text-sky-700">
-                  · {summary.partialCount} partial
+          {loading ? (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-4 w-40" />
+                <Skeleton className="h-4 w-36" />
+              </div>
+              <Skeleton className="h-1.5 w-full rounded-full" />
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted tabular-nums">
+                <span>
+                  <strong className="font-semibold text-foreground">
+                    {summary.paidCount} / {summary.totalMembers}
+                  </strong>{" "}
+                  fully paid ({paidPercent}%)
+                  {summary.partialCount > 0 && (
+                    <span className="ml-2 text-sky-700">
+                      · {summary.partialCount} partial
+                    </span>
+                  )}
+                  {summary.lateCount > 0 && (
+                    <span className="ml-2 text-amber-700">
+                      · {summary.lateCount} late
+                    </span>
+                  )}
                 </span>
-              )}
-              {summary.lateCount > 0 && (
-                <span className="ml-2 text-amber-700">
-                  · {summary.lateCount} late
+                <span>
+                  Collected:{" "}
+                  <strong className="font-semibold text-sage">
+                    {formatINR(summary.totalCollected)}
+                  </strong>
+                  {summary.totalFinesCollected > 0 && (
+                    <span className="ml-1.5 text-amber-700">
+                      + {formatINR(summary.totalFinesCollected)} fines
+                    </span>
+                  )}
+                  {summary.totalRemaining > 0 && (
+                    <span className="ml-2 text-muted">
+                      · Remaining {formatINR(summary.totalRemaining)}
+                    </span>
+                  )}
                 </span>
-              )}
-            </span>
-            <span>
-              Collected:{" "}
-              <strong className="font-semibold text-sage">
-                {formatINR(summary.totalCollected)}
-              </strong>
-              {summary.totalFinesCollected > 0 && (
-                <span className="ml-1.5 text-amber-700">
-                  + {formatINR(summary.totalFinesCollected)} fines
-                </span>
-              )}
-              {summary.totalRemaining > 0 && (
-                <span className="ml-2 text-muted">
-                  · Remaining {formatINR(summary.totalRemaining)}
-                </span>
-              )}
-            </span>
-          </div>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle">
-            <div
-              className="h-full rounded-full bg-sage transition-all"
-              style={{ width: `${paidPercent}%` }}
-            />
-          </div>
+              </div>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle">
+                <div
+                  className="h-full rounded-full bg-sage transition-all"
+                  style={{ width: `${paidPercent}%` }}
+                />
+              </div>
+            </>
+          )}
         </div>
 
         {beforeStart && (

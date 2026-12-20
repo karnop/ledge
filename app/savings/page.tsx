@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Skeleton } from "@/components/Skeleton";
 import { SavingsMonthlyTracker } from "@/components/SavingsMonthlyTracker";
 import { formatDate, formatINR, toDateInputValue } from "@/lib/format";
 import { calculateLateFee, type LateFeeConfig } from "@/lib/lateFee";
@@ -275,9 +276,13 @@ export default function SavingsPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Total Savings Balance
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {formatINR(summary.totalCurrentBalance)}
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(summary.totalCurrentBalance)
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             Prior balances + recorded entries
           </p>
@@ -286,9 +291,13 @@ export default function SavingsPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Already Deposited (Opening)
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {formatINR(summary.totalOpeningBalance)}
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(summary.totalOpeningBalance)
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             Editable anytime per member
           </p>
@@ -297,16 +306,29 @@ export default function SavingsPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Savings Accounts
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {summary.activeAccounts}
-            <span className="ml-1.5 text-xs font-normal text-muted">
-              active
-            </span>
-          </p>
-          <p className="mt-0.5 text-xs text-muted">
-            {membersWithoutAccount.length} member
-            {membersWithoutAccount.length === 1 ? "" : "s"} without SB account
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-16" />
+            ) : (
+              <>
+                {summary.activeAccounts}
+                <span className="ml-1.5 text-xs font-normal text-muted">
+                  active
+                </span>
+              </>
+            )}
+          </div>
+          <div className="mt-0.5 text-xs text-muted">
+            {loading ? (
+              <Skeleton className="h-3.5 w-32" />
+            ) : (
+              <>
+                {membersWithoutAccount.length} member
+                {membersWithoutAccount.length === 1 ? "" : "s"} without SB
+                account
+              </>
+            )}
+          </div>
         </div>
       </section>
 

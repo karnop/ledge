@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Pencil, Plus, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Skeleton } from "@/components/Skeleton";
 import { formatDate, formatINR, toDateInputValue } from "@/lib/format";
 import type { LedgerEntryType } from "@/models/Expense";
 import type { PaymentMode } from "@/models/Transaction";
@@ -211,9 +212,13 @@ export default function ProfitLossPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Total Income
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-sage tabular-nums">
-            {loading ? "—" : formatINR(data?.income.totalIncome ?? 0)}
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-sage tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(data?.income.totalIncome ?? 0)
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             Interest, fines, fees &amp; misc
           </p>
@@ -223,9 +228,13 @@ export default function ProfitLossPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Total Expenses
           </p>
-          <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {loading ? "—" : formatINR(data?.expenses.totalExpenses ?? 0)}
-          </p>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(data?.expenses.totalExpenses ?? 0)
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             Deposit interest &amp; operating costs
           </p>
@@ -235,17 +244,19 @@ export default function ProfitLossPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             {isProfit ? "Net Profit" : "Net Loss"}
           </p>
-          <p
+          <div
             className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${
               isProfit ? "text-sage" : "text-rose-600"
             }`}
           >
-            {loading
-              ? "—"
-              : `${isProfit ? "+" : "−"}${formatINR(
-                  Math.abs(data?.netProfitLoss ?? 0)
-                )}`}
-          </p>
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              `${isProfit ? "+" : "−"}${formatINR(
+                Math.abs(data?.netProfitLoss ?? 0)
+              )}`
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-muted">
             {data?.periodLabel ?? ""}
           </p>

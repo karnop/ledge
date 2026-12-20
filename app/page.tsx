@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, ArrowRight, CheckCircle2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { Skeleton } from "@/components/Skeleton";
 import { formatDate, formatINR } from "@/lib/format";
 import type { TransactionCategory } from "@/models/Transaction";
 
@@ -144,14 +145,25 @@ export default function OverviewPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Active Members
           </p>
-          <p className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {loading ? "—" : data?.members.active ?? 0}
-            <span className="ml-1.5 text-xs font-normal text-muted">/ 500</span>
-          </p>
-          <p className="mt-1 text-xs text-muted tabular-nums">
-            Share Capital:{" "}
-            {loading ? "—" : formatINR(data?.members.totalShareCapital ?? 0)}
-          </p>
+          <div className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-20" />
+            ) : (
+              <>
+                {data?.members.active ?? 0}
+                <span className="ml-1.5 text-xs font-normal text-muted">
+                  / 500
+                </span>
+              </>
+            )}
+          </div>
+          <div className="mt-1 text-xs text-muted tabular-nums">
+            {loading ? (
+              <Skeleton className="h-3.5 w-32" />
+            ) : (
+              <>Share Capital: {formatINR(data?.members.totalShareCapital ?? 0)}</>
+            )}
+          </div>
         </Link>
 
         <Link
@@ -161,13 +173,23 @@ export default function OverviewPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Total Deposits
           </p>
-          <p className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {loading ? "—" : formatINR(data?.deposits.totalDeposits ?? 0)}
-          </p>
-          <p className="mt-1 text-xs text-muted tabular-nums">
-            SB {loading ? "—" : formatINR(data?.deposits.savingsTotal ?? 0)} ·
-            RD {loading ? "—" : formatINR(data?.deposits.rdTotal ?? 0)}
-          </p>
+          <div className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(data?.deposits.totalDeposits ?? 0)
+            )}
+          </div>
+          <div className="mt-1 text-xs text-muted tabular-nums">
+            {loading ? (
+              <Skeleton className="h-3.5 w-36" />
+            ) : (
+              <>
+                SB {formatINR(data?.deposits.savingsTotal ?? 0)} · RD{" "}
+                {formatINR(data?.deposits.rdTotal ?? 0)}
+              </>
+            )}
+          </div>
         </Link>
 
         <Link
@@ -177,17 +199,27 @@ export default function OverviewPage() {
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
             Loans Outstanding
           </p>
-          <p className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
-            {loading ? "—" : formatINR(data?.loans.totalOutstanding ?? 0)}
-          </p>
-          <p className="mt-1 text-xs text-muted tabular-nums">
-            {loading ? "—" : `${data?.loans.activeLoansCount ?? 0} active`}
-            {data && data.loans.overdueCount > 0 && (
-              <span className="ml-1.5 font-medium text-amber-700">
-                · {data.loans.overdueCount} overdue
-              </span>
+          <div className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground tabular-nums">
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              formatINR(data?.loans.totalOutstanding ?? 0)
             )}
-          </p>
+          </div>
+          <div className="mt-1 text-xs text-muted tabular-nums">
+            {loading ? (
+              <Skeleton className="h-3.5 w-28" />
+            ) : (
+              <>
+                {data?.loans.activeLoansCount ?? 0} active
+                {data && data.loans.overdueCount > 0 && (
+                  <span className="ml-1.5 font-medium text-amber-700">
+                    · {data.loans.overdueCount} overdue
+                  </span>
+                )}
+              </>
+            )}
+          </div>
         </Link>
 
         <Link
@@ -195,23 +227,28 @@ export default function OverviewPage() {
           className="rounded-xl border border-border bg-surface p-5 transition-colors hover:border-sage-border"
         >
           <p className="text-xs font-medium uppercase tracking-wider text-muted">
-            {isProfit ? "Net Profit" : "Net Loss"} (
-            {data?.pnl.fyLabel || "FY"})
+            {isProfit ? "Net Profit" : "Net Loss"} ({data?.pnl.fyLabel || "FY"})
           </p>
-          <p
+          <div
             className={`mt-2.5 text-2xl font-semibold tracking-tight tabular-nums ${
               isProfit ? "text-sage" : "text-rose-600"
             }`}
           >
-            {loading
-              ? "—"
-              : `${isProfit ? "+" : "−"}${formatINR(
-                  Math.abs(data?.pnl.netProfitLoss ?? 0)
-                )}`}
-          </p>
-          <p className="mt-1 text-xs text-muted tabular-nums">
-            Income {loading ? "—" : formatINR(data?.pnl.income ?? 0)}
-          </p>
+            {loading ? (
+              <Skeleton className="h-8 w-28" />
+            ) : (
+              `${isProfit ? "+" : "−"}${formatINR(
+                Math.abs(data?.pnl.netProfitLoss ?? 0)
+              )}`
+            )}
+          </div>
+          <div className="mt-1 text-xs text-muted tabular-nums">
+            {loading ? (
+              <Skeleton className="h-3.5 w-28" />
+            ) : (
+              <>Income {formatINR(data?.pnl.income ?? 0)}</>
+            )}
+          </div>
         </Link>
       </section>
 
