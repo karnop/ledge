@@ -4,6 +4,11 @@ export type LateFeeType = "FLAT" | "PER_DAY" | "PERCENT";
 export type LoanCalculationMethod = "REDUCING" | "FLAT";
 export type FeeType = "FLAT" | "PERCENT";
 
+export interface IRdScheme {
+  tenureMonths: number;
+  interestRate: number;
+}
+
 export interface ISettings {
   key: string;
   societyName: string;
@@ -26,6 +31,7 @@ export interface ISettings {
   defaultSavingsRate: number;
   defaultRdRate: number;
   defaultRdTenureMonths: number;
+  rdSchemes: IRdScheme[];
   defaultLoanRate: number;
   defaultLoanMethod: LoanCalculationMethod;
   defaultLoanProcessingFeeType: FeeType;
@@ -61,8 +67,12 @@ export const DEFAULT_SETTINGS: Omit<ISettings, "updatedAt" | "createdAt"> = {
   lateFeeStartMonth: currentYearMonth(),
 
   defaultSavingsRate: 4,
-  defaultRdRate: 8,
+  defaultRdRate: 10,
   defaultRdTenureMonths: 12,
+  rdSchemes: [
+    { tenureMonths: 12, interestRate: 10 },
+    { tenureMonths: 24, interestRate: 11 },
+  ],
   defaultLoanRate: 12,
   defaultLoanMethod: "REDUCING",
   defaultLoanProcessingFeeType: "PERCENT",
@@ -136,6 +146,15 @@ const SettingsSchema = new Schema<ISettings>(
       max: 240,
       default: DEFAULT_SETTINGS.defaultRdTenureMonths,
     },
+    rdSchemes: {
+      type: [
+        {
+          tenureMonths: { type: Number, required: true, min: 1, max: 240 },
+          interestRate: { type: Number, required: true, min: 0, max: 100 },
+        },
+      ],
+      default: () => DEFAULT_SETTINGS.rdSchemes,
+    },
     defaultLoanRate: {
       type: Number,
       required: true,
@@ -174,6 +193,14 @@ const SettingsSchema = new Schema<ISettings>(
   { timestamps: true }
 );
 
+if (
+  mongoose.models.Settings &&
+  (!mongoose.models.Settings.schema.path("lateFeeStartMonth") ||
+    !mongoose.models.Settings.schema.path("rdSchemes"))
+) {
+  delete mongoose.models.Settings;
+}
+
 export const Settings: Model<ISettings> =
   mongoose.models.Settings || mongoose.model<ISettings>("Settings", SettingsSchema);
 
@@ -182,8 +209,13 @@ export async function getOrCreateSettings(): Promise<ISettings> {
   if (!doc) {
     const created = await Settings.create(DEFAULT_SETTINGS);
     doc = created.toObject();
-  } else if (!doc.lateFeeStartMonth) {
-    doc.lateFeeStartMonth = currentYearMonth();
+  } else {
+    if (!doc.lateFeeStartMonth) {
+      doc.lateFeeStartMonth = currentYearMonth();
+    }
+    if (!Array.isArray(doc.rdSchemes) || doc.rdSchemes.length === 0) {
+      doc.rdSchemes = DEFAULT_SETTINGS.rdSchemes;
+    }
   }
   return doc;
 }

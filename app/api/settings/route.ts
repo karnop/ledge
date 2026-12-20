@@ -141,6 +141,32 @@ export async function PUT(request: Request) {
         ? body.lateFeeStartMonth.trim()
         : `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
 
+    let rdSchemes: { tenureMonths: number; interestRate: number }[] = [
+      { tenureMonths: 12, interestRate: 10 },
+      { tenureMonths: 24, interestRate: 11 },
+    ];
+    if (Array.isArray(body.rdSchemes) && body.rdSchemes.length > 0) {
+      const parsed: { tenureMonths: number; interestRate: number }[] = [];
+      for (const item of body.rdSchemes as Record<string, unknown>[]) {
+        const t = Math.round(Number(item?.tenureMonths));
+        const r = Number(item?.interestRate);
+        if (!Number.isFinite(t) || t < 1 || t > 240) {
+          return NextResponse.json(
+            { error: "Each RD scheme tenure must be between 1 and 240 months." },
+            { status: 400 }
+          );
+        }
+        if (!Number.isFinite(r) || r < 0 || r > 100) {
+          return NextResponse.json(
+            { error: "Each RD scheme rate must be between 0 and 100%." },
+            { status: 400 }
+          );
+        }
+        parsed.push({ tenureMonths: t, interestRate: r });
+      }
+      rdSchemes = parsed;
+    }
+
     const update = {
       societyName,
       financialYearStartMonth: Math.round(
@@ -172,14 +198,9 @@ export async function PUT(request: Request) {
       defaultSavingsRate: numericChecks.defaultSavingsRate.ok
         ? numericChecks.defaultSavingsRate.value
         : 0,
-      defaultRdRate: numericChecks.defaultRdRate.ok
-        ? numericChecks.defaultRdRate.value
-        : 0,
-      defaultRdTenureMonths: Math.round(
-        numericChecks.defaultRdTenureMonths.ok
-          ? numericChecks.defaultRdTenureMonths.value
-          : 12
-      ),
+      defaultRdRate: rdSchemes[0]?.interestRate ?? 10,
+      defaultRdTenureMonths: rdSchemes[0]?.tenureMonths ?? 12,
+      rdSchemes,
       defaultLoanRate: numericChecks.defaultLoanRate.ok
         ? numericChecks.defaultLoanRate.value
         : 0,

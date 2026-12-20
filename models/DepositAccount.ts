@@ -15,6 +15,7 @@ export interface IDepositAccount {
   interestRate: number;
   installmentAmount: number;
   tenureMonths: number;
+  priorInstallmentsPaid: number;
   startDate: Date;
   maturityDate?: Date | null;
   status: DepositAccountStatus;
@@ -50,6 +51,7 @@ const DepositAccountSchema = new Schema<IDepositAccount>(
     interestRate: { type: Number, required: true, min: 0, default: 4 },
     installmentAmount: { type: Number, required: true, min: 0, default: 0 },
     tenureMonths: { type: Number, required: true, min: 0, default: 0 },
+    priorInstallmentsPaid: { type: Number, required: true, min: 0, default: 0 },
     startDate: { type: Date, required: true, default: Date.now },
     maturityDate: { type: Date, default: null },
     status: {
@@ -63,6 +65,13 @@ const DepositAccountSchema = new Schema<IDepositAccount>(
   },
   { timestamps: true }
 );
+
+if (
+  mongoose.models.DepositAccount &&
+  !mongoose.models.DepositAccount.schema.path("priorInstallmentsPaid")
+) {
+  delete mongoose.models.DepositAccount;
+}
 
 export const DepositAccount: Model<IDepositAccount> =
   mongoose.models.DepositAccount ||
@@ -115,6 +124,29 @@ export async function recalculateSavingsBalance(
     } else {
       running += tx.amount;
     }
+  }
+
+  account.balance = Math.round(running * 100) / 100;
+  await account.save();
+  return account.balance;
+}
+
+export async function recalculateRdBalance(
+  accountId: string | Types.ObjectId
+): Promise<number> {
+  const account = await DepositAccount.findById(accountId);
+  if (!account) {
+    throw new Error("RD account not found.");
+  }
+
+  const txs = await Transaction.find({
+    accountId: account._id,
+    category: "RD_INSTALLMENT",
+  }).lean();
+
+  let running = account.openingBalance || 0;
+  for (const tx of txs) {
+    running += tx.amount;
   }
 
   account.balance = Math.round(running * 100) / 100;

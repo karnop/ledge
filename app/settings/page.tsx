@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Save } from "lucide-react";
+import { Check, Plus, Save, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import type {
   FeeType,
@@ -439,7 +439,7 @@ export default function SettingsPage() {
             Pre-filled when opening accounts or recording loans (can be
             overridden per account).
           </p>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label htmlFor="defaultSavingsRate" className={LABEL_CLASS}>
                 Savings Interest Rate (% p.a.)
@@ -453,40 +453,6 @@ export default function SettingsPage() {
                 value={form.defaultSavingsRate}
                 onChange={(e) =>
                   updateField("defaultSavingsRate", Number(e.target.value))
-                }
-                className={INPUT_CLASS}
-              />
-            </div>
-            <div>
-              <label htmlFor="defaultRdRate" className={LABEL_CLASS}>
-                RD Interest Rate (% p.a.)
-              </label>
-              <input
-                id="defaultRdRate"
-                type="number"
-                min={0}
-                max={100}
-                step="any"
-                value={form.defaultRdRate}
-                onChange={(e) =>
-                  updateField("defaultRdRate", Number(e.target.value))
-                }
-                className={INPUT_CLASS}
-              />
-            </div>
-            <div>
-              <label htmlFor="defaultRdTenureMonths" className={LABEL_CLASS}>
-                Default RD Tenure (Months)
-              </label>
-              <input
-                id="defaultRdTenureMonths"
-                type="number"
-                min={1}
-                max={240}
-                step={1}
-                value={form.defaultRdTenureMonths}
-                onChange={(e) =>
-                  updateField("defaultRdTenureMonths", Number(e.target.value))
                 }
                 className={INPUT_CLASS}
               />
@@ -572,6 +538,100 @@ export default function SettingsPage() {
                   className={INPUT_CLASS}
                 />
               </div>
+            </div>
+          </div>
+
+          {/* RD Schemes */}
+          <div className="mt-6 border-t border-border pt-5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  Recurring Deposit (RD) Schemes
+                </h3>
+                <p className="mt-0.5 text-xs text-muted">
+                  Tenure &amp; rate presets shown when creating a new RD.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  updateField("rdSchemes", [
+                    ...(form.rdSchemes ?? []),
+                    { tenureMonths: 36, interestRate: 11.5 },
+                  ])
+                }
+                className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground hover:bg-surface-subtle"
+              >
+                <Plus className="h-3.5 w-3.5 text-muted" />
+                <span>Add Scheme</span>
+              </button>
+            </div>
+
+            <div className="mt-3 space-y-2.5">
+              {(form.rdSchemes ?? []).map((scheme, idx) => (
+                <div
+                  key={idx}
+                  className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-background p-3"
+                >
+                  <div className="w-36">
+                    <label className={LABEL_CLASS}>Tenure (Months)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={240}
+                      step={1}
+                      value={scheme.tenureMonths}
+                      onChange={(e) => {
+                        const next = [...(form.rdSchemes ?? [])];
+                        next[idx] = {
+                          ...next[idx],
+                          tenureMonths: Number(e.target.value),
+                        };
+                        updateField("rdSchemes", next);
+                      }}
+                      className={`${INPUT_CLASS} bg-surface`}
+                    />
+                  </div>
+                  <div className="w-36">
+                    <label className={LABEL_CLASS}>Interest Rate (% p.a.)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="any"
+                      value={scheme.interestRate}
+                      onChange={(e) => {
+                        const next = [...(form.rdSchemes ?? [])];
+                        next[idx] = {
+                          ...next[idx],
+                          interestRate: Number(e.target.value),
+                        };
+                        updateField("rdSchemes", next);
+                      }}
+                      className={`${INPUT_CLASS} bg-surface`}
+                    />
+                  </div>
+                  <span className="pb-2 text-xs text-muted tabular-nums">
+                    RD Scheme: {scheme.tenureMonths} months @{" "}
+                    {scheme.interestRate}%
+                  </span>
+                  {(form.rdSchemes?.length ?? 0) > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = (form.rdSchemes ?? []).filter(
+                          (_, i) => i !== idx
+                        );
+                        updateField("rdSchemes", next);
+                      }}
+                      aria-label="Remove scheme"
+                      className="ml-auto rounded-md p-2 text-muted hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
         </section>

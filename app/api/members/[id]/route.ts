@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import { DepositAccount } from "@/models/DepositAccount";
+import { Loan } from "@/models/Loan";
 import { Member, type MemberStatus } from "@/models/Member";
 import { getOrCreateSettings } from "@/models/Settings";
 import { Transaction } from "@/models/Transaction";
@@ -20,15 +21,36 @@ export async function GET(
       return NextResponse.json({ error: "Invalid member ID." }, { status: 400 });
     }
 
+    const objectId = new mongoose.Types.ObjectId(id);
+
     await connectDB();
-    const [member, settings, transactions, depositAccounts] = await Promise.all([
-      Member.findById(id).lean(),
+    const [
+      member,
+      settings,
+      transactions,
+      depositAccounts,
+      borrowedLoans,
+      guaranteedLoans,
+    ] = await Promise.all([
+      Member.findById(objectId).lean(),
       getOrCreateSettings(),
-      Transaction.find({ memberId: id })
+      Transaction.find({ memberId: objectId })
         .sort({ date: -1, createdAt: -1 })
         .limit(200)
         .lean(),
-      DepositAccount.find({ memberId: id }).lean(),
+      DepositAccount.find({ memberId: objectId }).lean(),
+      Loan.find({ memberId: objectId })
+        .populate("guarantorIds", "memberNo name")
+        .select(
+          "loanNo loanType principalAmount emiAmount outstandingPrincipal interestRate tenureMonths status guarantorIds"
+        )
+        .sort({ loanNo: -1 })
+        .lean(),
+      Loan.find({ guarantorIds: objectId, status: { $ne: "CLOSED" } })
+        .populate("memberId", "memberNo name")
+        .select("loanNo memberId principalAmount outstandingPrincipal status")
+        .sort({ loanNo: -1 })
+        .lean(),
     ]);
 
     if (!member) {
@@ -36,9 +58,18 @@ export async function GET(
     }
 
     const savingsAccount = depositAccounts.find((a) => a.type === "SAVINGS");
-    const activeRds = depositAccounts.filter(
+    const activeRdAccounts = depositAccounts.filter(
       (a) => a.type === "RD" && a.status === "ACTIVE"
-    ).length;
+    );
+    const rdBalance = activeRdAccounts.reduce(
+      (sum, a) => sum + (a.balance || 0),
+      0
+    );
+    const activeLoansList = borrowedLoans.filter((l) => l.status !== "CLOSED");
+    const loanOutstanding = activeLoansList.reduce(
+      (sum, l) => sum + (l.outstandingPrincipal || 0),
+      0
+    );
 
     return NextResponse.json({
       member,
@@ -52,9 +83,13 @@ export async function GET(
         shareCapital: member.sharesCount * settings.shareFaceValue,
         savingsBalance: savingsAccount?.balance ?? 0,
         savingsOpeningBalance: savingsAccount?.openingBalance ?? 0,
-        activeRds,
-        activeLoans: 0,
+        activeRds: activeRdAccounts.length,
+        rdBalance: Math.round(rdBalance * 100) / 100,
+        activeLoans: activeLoansList.length,
+        loanOutstanding: Math.round(loanOutstanding * 100) / 100,
       },
+      borrowedLoans,
+      guaranteedLoans,
       transactions,
     });
   } catch (error) {

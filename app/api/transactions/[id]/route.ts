@@ -1,7 +1,10 @@
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
-import { recalculateSavingsBalance } from "@/models/DepositAccount";
+import {
+  recalculateRdBalance,
+  recalculateSavingsBalance,
+} from "@/models/DepositAccount";
 import { Transaction, type PaymentMode } from "@/models/Transaction";
 
 export const dynamic = "force-dynamic";
@@ -78,6 +81,8 @@ export async function PUT(
         tx.category === "SAVINGS_WITHDRAWAL")
     ) {
       await recalculateSavingsBalance(tx.accountId);
+    } else if (tx.accountId && tx.category === "RD_INSTALLMENT") {
+      await recalculateRdBalance(tx.accountId);
     }
 
     return NextResponse.json({ transaction: tx.toObject() });
@@ -116,6 +121,8 @@ export async function DELETE(
         tx.category === "SAVINGS_WITHDRAWAL")
     ) {
       await recalculateSavingsBalance(tx.accountId);
+    } else if (tx.accountId && tx.category === "RD_INSTALLMENT") {
+      await recalculateRdBalance(tx.accountId);
     }
 
     return NextResponse.json({ ok: true });
