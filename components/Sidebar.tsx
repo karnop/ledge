@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutGrid,
+  ClipboardCheck,
   Users,
   Wallet,
   CalendarClock,
@@ -18,6 +19,7 @@ import {
 
 const navItems = [
   { href: "/", label: "Overview", icon: LayoutGrid },
+  { href: "/collections", label: "Monthly Collection", icon: ClipboardCheck },
   { href: "/members", label: "Members", icon: Users },
   { href: "/savings", label: "Savings", icon: Wallet },
   { href: "/rd", label: "Recurring Deposits", icon: CalendarClock },

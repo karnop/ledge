@@ -503,9 +503,12 @@ export default function MemberDetailPage({
                 {borrowedLoans.map((bl) => (
                   <li key={bl._id} className="py-3.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-medium text-sage">
+                      <Link
+                        href={`/loans/${bl._id}`}
+                        className="font-mono text-xs font-medium text-sage hover:underline"
+                      >
                         {bl.loanNo}
-                      </span>
+                      </Link>
                       <span className="font-semibold text-foreground tabular-nums">
                         {formatINR(bl.outstandingPrincipal)} left
                       </span>
@@ -562,9 +565,12 @@ export default function MemberDetailPage({
                     className="flex items-center justify-between gap-3 py-3.5"
                   >
                     <div>
-                      <span className="font-mono text-xs font-medium text-sage">
+                      <Link
+                        href={`/loans/${gl._id}`}
+                        className="font-mono text-xs font-medium text-sage hover:underline"
+                      >
                         {gl.loanNo}
-                      </span>
+                      </Link>
                       {gl.memberId ? (
                         <p className="mt-0.5 text-sm">
                           <Link

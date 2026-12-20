@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, HandCoins, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowRight, HandCoins, Plus, Search } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import {
   NewLoanModal,
   type LoanDefaults,
   type LoanMemberOption,
 } from "@/components/NewLoanModal";
-import { formatDate, formatINR } from "@/lib/format";
+import { formatINR } from "@/lib/format";
 import type { EmiStatus, LoanStatus, LoanType } from "@/models/Loan";
 import type { LoanCalculationMethod } from "@/models/Settings";
 
@@ -105,7 +105,6 @@ export default function LoansPage() {
   const [refreshTick, setRefreshTick] = useState(0);
 
   const [newLoanOpen, setNewLoanOpen] = useState(false);
-  const [scheduleLoan, setScheduleLoan] = useState<LoanRecord | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -164,21 +163,6 @@ export default function LoansPage() {
     (safePage - 1) * PAGE_SIZE,
     safePage * PAGE_SIZE
   );
-
-  async function handleDeleteLoan(loan: LoanRecord) {
-    const ok = window.confirm(
-      `Delete loan ${loan.loanNo} (${loan.memberId?.name}) and all linked transactions?`
-    );
-    if (!ok) return;
-    try {
-      const res = await fetch(`/api/loans/${loan._id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete loan.");
-      setScheduleLoan(null);
-      setRefreshTick((t) => t + 1);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete loan.");
-    }
-  }
 
   return (
     <div>
@@ -345,9 +329,12 @@ export default function LoansPage() {
                       className="transition-colors hover:bg-surface-subtle/40"
                     >
                       <td className="px-5 py-3.5">
-                        <p className="font-mono text-xs font-medium text-sage">
+                        <Link
+                          href={`/loans/${loan._id}`}
+                          className="font-mono text-xs font-medium text-sage hover:underline"
+                        >
                           {loan.loanNo}
-                        </p>
+                        </Link>
                         <p className="text-[11px] text-muted tabular-nums">
                           {TYPE_LABEL[loan.loanType]} · {loan.interestRate}% (
                           {loan.calculationMethod === "FLAT"
@@ -422,14 +409,17 @@ export default function LoansPage() {
                         </span>
                       </td>
                       <td className="px-5 py-3.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setScheduleLoan(loan)}
-                          className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2.5 py-1 text-xs font-medium text-muted transition-colors hover:bg-surface-subtle hover:text-foreground"
+                        <Link
+                          href={`/loans/${loan._id}`}
+                          className="inline-flex items-center gap-1 rounded-md border border-sage-border bg-sage-soft px-2.5 py-1 text-xs font-medium text-sage transition-colors hover:bg-sage hover:text-white"
                         >
-                          <CalendarDays className="h-3.5 w-3.5" />
-                          <span>Schedule</span>
-                        </button>
+                          <span>
+                            {loan.computedStatus === "CLOSED"
+                              ? "View"
+                              : "Manage / EMI"}
+                          </span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -476,93 +466,6 @@ export default function LoansPage() {
             setRefreshTick((t) => t + 1);
           }}
         />
-      )}
-
-      {/* Schedule Inspection Modal (Full EMI Collection Desk comes in Step 10) */}
-      {scheduleLoan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/25 p-4 backdrop-blur-[1px]">
-          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-border bg-surface">
-            <div className="flex items-center justify-between border-b border-border px-5 py-4">
-              <div>
-                <h2 className="text-sm font-semibold text-foreground">
-                  {scheduleLoan.loanNo} · {scheduleLoan.memberId?.name}
-                </h2>
-                <p className="mt-0.5 text-xs text-muted tabular-nums">
-                  Principal {formatINR(scheduleLoan.principalAmount)} ·{" "}
-                  {scheduleLoan.interestRate}% ({scheduleLoan.calculationMethod}
-                  ) · {scheduleLoan.tenureMonths} EMIs @{" "}
-                  {formatINR(scheduleLoan.emiAmount)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setScheduleLoan(null)}
-                className="rounded-lg p-1 text-muted hover:bg-surface-subtle"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto">
-              <table className="w-full text-left text-xs tabular-nums">
-                <thead>
-                  <tr className="border-b border-border bg-surface-subtle/60 text-[11px] uppercase tracking-wider text-muted">
-                    <th className="px-4 py-2.5">#</th>
-                    <th className="px-4 py-2.5">Due Date</th>
-                    <th className="px-4 py-2.5 text-right">Principal</th>
-                    <th className="px-4 py-2.5 text-right">Interest</th>
-                    <th className="px-4 py-2.5 text-right">Total EMI</th>
-                    <th className="px-4 py-2.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {scheduleLoan.schedule.map((row) => (
-                    <tr key={row.emiNo}>
-                      <td className="px-4 py-2 font-mono text-muted">
-                        {row.emiNo}
-                      </td>
-                      <td className="px-4 py-2 text-foreground">
-                        {formatDate(row.dueDate)}
-                      </td>
-                      <td className="px-4 py-2 text-right text-foreground">
-                        {formatINR(row.principalDue)}
-                      </td>
-                      <td className="px-4 py-2 text-right text-muted">
-                        {formatINR(row.interestDue)}
-                      </td>
-                      <td className="px-4 py-2 text-right font-medium text-foreground">
-                        {formatINR(row.totalDue)}
-                      </td>
-                      <td className="px-4 py-2">
-                        <span className="rounded-full border border-border bg-surface-subtle px-2 py-0.5 text-[10px] font-medium text-muted">
-                          {row.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-border px-5 py-3">
-              <button
-                type="button"
-                onClick={() => handleDeleteLoan(scheduleLoan)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Delete Loan</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setScheduleLoan(null)}
-                className="rounded-lg border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-surface-subtle"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
       )}
     </div>
   );
