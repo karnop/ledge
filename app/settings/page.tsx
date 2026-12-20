@@ -327,7 +327,21 @@ export default function SettingsPage() {
             Used to automatically calculate fines on overdue savings, RD
             installments, and EMIs.
           </p>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div>
+              <label htmlFor="lateFeeStartMonth" className={LABEL_CLASS}>
+                Track Fines Starting From
+              </label>
+              <input
+                id="lateFeeStartMonth"
+                type="month"
+                value={form.lateFeeStartMonth || ""}
+                onChange={(e) =>
+                  updateField("lateFeeStartMonth", e.target.value)
+                }
+                className={INPUT_CLASS}
+              />
+            </div>
             <div>
               <label htmlFor="monthlyDueDay" className={LABEL_CLASS}>
                 Monthly Due Day (1–28)
@@ -403,6 +417,16 @@ export default function SettingsPage() {
 
           <div className="mt-4 rounded-lg border border-sage-border bg-sage-soft px-3.5 py-2.5 text-xs text-sage">
             {renderFinePreview(form)}
+            {form.lateFeeStartMonth && (
+              <span>
+                {" "}
+                Applies from{" "}
+                <strong className="font-semibold">
+                  {form.lateFeeStartMonth}
+                </strong>{" "}
+                onward (earlier months incur ₹0 fine).
+              </span>
+            )}
           </div>
         </section>
 

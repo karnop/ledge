@@ -135,6 +135,11 @@ export async function PUT(request: Request) {
     }
 
     const enableFdModule = Boolean(body.enableFdModule);
+    const lateFeeStartMonth =
+      typeof body.lateFeeStartMonth === "string" &&
+      /^\d{4}-\d{2}$/.test(body.lateFeeStartMonth.trim())
+        ? body.lateFeeStartMonth.trim()
+        : `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
 
     const update = {
       societyName,
@@ -163,6 +168,7 @@ export async function PUT(request: Request) {
       lateFeeAmount: numericChecks.lateFeeAmount.ok
         ? numericChecks.lateFeeAmount.value
         : 0,
+      lateFeeStartMonth,
       defaultSavingsRate: numericChecks.defaultSavingsRate.ok
         ? numericChecks.defaultSavingsRate.value
         : 0,

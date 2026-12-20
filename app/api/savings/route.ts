@@ -71,6 +71,13 @@ export async function GET() {
         defaultSavingsRate: settings.defaultSavingsRate,
         defaultMonthlySavings: settings.defaultMonthlySavings,
       },
+      lateFeeConfig: {
+        monthlyDueDay: settings.monthlyDueDay,
+        graceDays: settings.graceDays,
+        lateFeeType: settings.lateFeeType,
+        lateFeeAmount: settings.lateFeeAmount,
+        lateFeeStartMonth: settings.lateFeeStartMonth,
+      },
     });
   } catch (error) {
     const message =

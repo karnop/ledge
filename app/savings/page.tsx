@@ -13,7 +13,9 @@ import {
   X,
 } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
+import { SavingsMonthlyTracker } from "@/components/SavingsMonthlyTracker";
 import { formatDate, formatINR, toDateInputValue } from "@/lib/format";
+import { calculateLateFee, type LateFeeConfig } from "@/lib/lateFee";
 import type { DepositAccountStatus } from "@/models/DepositAccount";
 import type { PaymentMode, TransactionCategory } from "@/models/Transaction";
 
@@ -90,10 +92,17 @@ export default function SavingsPage() {
     defaultSavingsRate: 4,
     defaultMonthlySavings: 500,
   });
+  const [lateFeeConfig, setLateFeeConfig] = useState<LateFeeConfig>({
+    monthlyDueDay: 10,
+    graceDays: 5,
+    lateFeeType: "FLAT",
+    lateFeeAmount: 50,
+  });
 
-  const [activeTab, setActiveTab] = useState<"accounts" | "entries">(
-    "accounts"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "accounts" | "monthly" | "entries"
+  >("accounts");
+  const [selectedMonth, setSelectedMonth] = useState(currentMonthValue());
   const [query, setQuery] = useState("");
   const [accountPage, setAccountPage] = useState(1);
   const [entryQuery, setEntryQuery] = useState("");
@@ -115,6 +124,7 @@ export default function SavingsPage() {
   const [txModal, setTxModal] = useState<{
     accountId: string;
     type: "DEPOSIT" | "WITHDRAWAL";
+    forMonth?: string;
   } | null>(null);
   const [editTxModal, setEditTxModal] =
     useState<SavingsTransactionRecord | null>(null);
@@ -129,6 +139,7 @@ export default function SavingsPage() {
           recentTransactions?: SavingsTransactionRecord[];
           summary?: SavingsSummary;
           defaults?: SavingsDefaults;
+          lateFeeConfig?: LateFeeConfig;
           error?: string;
         };
         if (!res.ok) {
@@ -140,6 +151,7 @@ export default function SavingsPage() {
         setRecentTransactions(data.recentTransactions ?? []);
         if (data.summary) setSummary(data.summary);
         if (data.defaults) setDefaults(data.defaults);
+        if (data.lateFeeConfig) setLateFeeConfig(data.lateFeeConfig);
         setError("");
       })
       .catch((err) => {
@@ -320,6 +332,21 @@ export default function SavingsPage() {
             {accounts.length}
           </span>
           {activeTab === "accounts" && (
+            <span className="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-sage" />
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("monthly")}
+          className={`relative pb-3 text-sm font-medium transition-colors ${
+            activeTab === "monthly"
+              ? "text-sage"
+              : "text-muted hover:text-foreground"
+          }`}
+        >
+          <span>Monthly Tracker</span>
+          {activeTab === "monthly" && (
             <span className="absolute right-0 bottom-0 left-0 h-0.5 rounded-full bg-sage" />
           )}
         </button>
@@ -555,6 +582,15 @@ export default function SavingsPage() {
             )}
           </section>
         </>
+      ) : activeTab === "monthly" ? (
+        <SavingsMonthlyTracker
+          month={selectedMonth}
+          onMonthChange={setSelectedMonth}
+          refreshTick={refreshTick}
+          onRecordDeposit={(accountId, forMonth) =>
+            setTxModal({ accountId, type: "DEPOSIT", forMonth })
+          }
+        />
       ) : (
         <>
           {/* Entries Search & Filter Bar */}
@@ -660,8 +696,15 @@ export default function SavingsPage() {
                                 : "text-rose-600"
                             }`}
                           >
-                            {tx.direction === "IN" ? "+" : "−"}
-                            {formatINR(tx.amount)}
+                            <p>
+                              {tx.direction === "IN" ? "+" : "−"}
+                              {formatINR(tx.amount)}
+                            </p>
+                            {tx.fineAmount > 0 && (
+                              <p className="text-[11px] font-normal text-amber-700">
+                                + {formatINR(tx.fineAmount)} fine
+                              </p>
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-5 py-3 text-right">
                             <div className="inline-flex items-center gap-1">
@@ -753,7 +796,9 @@ export default function SavingsPage() {
           accounts={accounts}
           initialAccountId={txModal.accountId}
           initialType={txModal.type}
+          initialForMonth={txModal.forMonth}
           defaultAmount={defaults.defaultMonthlySavings}
+          lateFeeConfig={lateFeeConfig}
           onClose={() => setTxModal(null)}
           onSaved={() => {
             setTxModal(null);
@@ -1140,14 +1185,18 @@ function SavingsEntryModal({
   accounts,
   initialAccountId,
   initialType,
+  initialForMonth,
   defaultAmount,
+  lateFeeConfig,
   onClose,
   onSaved,
 }: {
   accounts: SavingsAccountRecord[];
   initialAccountId: string;
   initialType: "DEPOSIT" | "WITHDRAWAL";
+  initialForMonth?: string;
   defaultAmount: number;
+  lateFeeConfig: LateFeeConfig;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -1158,15 +1207,43 @@ function SavingsEntryModal({
   const [amount, setAmount] = useState(
     initialType === "DEPOSIT" ? defaultAmount : 0
   );
-  const [forMonth, setForMonth] = useState(currentMonthValue());
+  const [forMonth, setForMonth] = useState(
+    initialForMonth || currentMonthValue()
+  );
   const [date, setDate] = useState(toDateInputValue(new Date()));
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("CASH");
+  const [fineOverride, setFineOverride] = useState<number | null>(null);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   const selectedAccount = accounts.find((a) => a._id === accountId);
   const safeAmount = Number.isFinite(amount) ? amount : 0;
+
+  const lateInfo =
+    type === "DEPOSIT" && forMonth
+      ? calculateLateFee({
+          forMonth,
+          paymentDate: date || new Date(),
+          dueAmount: safeAmount,
+          config: lateFeeConfig,
+        })
+      : {
+          isLate: false,
+          beforeStart: false,
+          daysLate: 0,
+          suggestedFine: 0,
+          dueDate: "",
+          cutoffDate: "",
+        };
+
+  const effectiveFine =
+    type === "DEPOSIT"
+      ? fineOverride !== null
+        ? fineOverride
+        : lateInfo.suggestedFine
+      : 0;
+
   const projectedBalance = selectedAccount
     ? type === "DEPOSIT"
       ? selectedAccount.balance + safeAmount
@@ -1184,6 +1261,7 @@ function SavingsEntryModal({
         body: JSON.stringify({
           type,
           amount: safeAmount,
+          fineAmount: Math.max(0, effectiveFine),
           forMonth: type === "DEPOSIT" ? forMonth : undefined,
           date,
           paymentMode,
@@ -1308,7 +1386,10 @@ function SavingsEntryModal({
                 id="tx-date"
                 type="date"
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  setFineOverride(null);
+                }}
                 className={INPUT_CLASS}
               />
             </div>
@@ -1321,12 +1402,64 @@ function SavingsEntryModal({
                   id="tx-month"
                   type="month"
                   value={forMonth}
-                  onChange={(e) => setForMonth(e.target.value)}
+                  onChange={(e) => {
+                    setForMonth(e.target.value);
+                    setFineOverride(null);
+                  }}
                   className={INPUT_CLASS}
                 />
               </div>
             )}
           </div>
+
+          {type === "DEPOSIT" && (
+            <div className="rounded-lg border border-border bg-surface-subtle/60 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="tx-fine" className={LABEL_CLASS}>
+                  Late Fine (₹)
+                </label>
+                <div className="flex items-center gap-2 text-[11px]">
+                  {lateInfo.beforeStart ? (
+                    <span className="text-muted">Prior period (₹0 fine)</span>
+                  ) : lateInfo.isLate ? (
+                    <span className="font-medium text-amber-700">
+                      Late by {lateInfo.daysLate}d (after{" "}
+                      {formatDate(lateInfo.cutoffDate)})
+                    </span>
+                  ) : (
+                    <span className="text-sage">On time</span>
+                  )}
+                  {effectiveFine > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setFineOverride(0)}
+                      className="text-muted underline hover:text-foreground"
+                    >
+                      Waive
+                    </button>
+                  )}
+                  {fineOverride !== null && (
+                    <button
+                      type="button"
+                      onClick={() => setFineOverride(null)}
+                      className="text-sage underline hover:text-sage-hover"
+                    >
+                      Auto
+                    </button>
+                  )}
+                </div>
+              </div>
+              <input
+                id="tx-fine"
+                type="number"
+                min={0}
+                step="any"
+                value={effectiveFine}
+                onChange={(e) => setFineOverride(Math.max(0, Number(e.target.value)))}
+                className={`${INPUT_CLASS} bg-surface tabular-nums`}
+              />
+            </div>
+          )}
 
           <div>
             <label htmlFor="tx-note" className={LABEL_CLASS}>
@@ -1395,6 +1528,7 @@ function EditTransactionModal({
   onSaved: () => void;
 }) {
   const [amount, setAmount] = useState(tx.amount);
+  const [fineAmount, setFineAmount] = useState(tx.fineAmount || 0);
   const [date, setDate] = useState(toDateInputValue(tx.date));
   const [forMonth, setForMonth] = useState(tx.forMonth ?? "");
   const [paymentMode, setPaymentMode] = useState<PaymentMode>(tx.paymentMode);
@@ -1412,6 +1546,7 @@ function EditTransactionModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           amount,
+          fineAmount,
           date,
           forMonth,
           paymentMode,
@@ -1455,7 +1590,7 @@ function EditTransactionModal({
             </p>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div>
               <label htmlFor="etx-amt" className={LABEL_CLASS}>
                 Amount (₹) *
@@ -1468,6 +1603,20 @@ function EditTransactionModal({
                 required
                 value={amount}
                 onChange={(e) => setAmount(Number(e.target.value))}
+                className={`${INPUT_CLASS} tabular-nums`}
+              />
+            </div>
+            <div>
+              <label htmlFor="etx-fine" className={LABEL_CLASS}>
+                Late Fine (₹)
+              </label>
+              <input
+                id="etx-fine"
+                type="number"
+                min={0}
+                step="any"
+                value={fineAmount}
+                onChange={(e) => setFineAmount(Number(e.target.value))}
                 className={`${INPUT_CLASS} tabular-nums`}
               />
             </div>

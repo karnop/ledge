@@ -20,6 +20,7 @@ export interface ISettings {
   graceDays: number;
   lateFeeType: LateFeeType;
   lateFeeAmount: number;
+  lateFeeStartMonth: string; // YYYY-MM
 
   // Default Interest Rates & Loan Terms
   defaultSavingsRate: number;
@@ -38,6 +39,11 @@ export interface ISettings {
   createdAt?: Date;
 }
 
+function currentYearMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
 export const DEFAULT_SETTINGS: Omit<ISettings, "updatedAt" | "createdAt"> = {
   key: "default",
   societyName: "Dhan Sanchay TCCS",
@@ -52,6 +58,7 @@ export const DEFAULT_SETTINGS: Omit<ISettings, "updatedAt" | "createdAt"> = {
   graceDays: 5,
   lateFeeType: "FLAT",
   lateFeeAmount: 50,
+  lateFeeStartMonth: currentYearMonth(),
 
   defaultSavingsRate: 4,
   defaultRdRate: 8,
@@ -102,6 +109,11 @@ const SettingsSchema = new Schema<ISettings>(
       default: DEFAULT_SETTINGS.lateFeeType,
     },
     lateFeeAmount: { type: Number, required: true, min: 0, default: DEFAULT_SETTINGS.lateFeeAmount },
+    lateFeeStartMonth: {
+      type: String,
+      trim: true,
+      default: currentYearMonth,
+    },
 
     defaultSavingsRate: {
       type: Number,
@@ -170,6 +182,8 @@ export async function getOrCreateSettings(): Promise<ISettings> {
   if (!doc) {
     const created = await Settings.create(DEFAULT_SETTINGS);
     doc = created.toObject();
+  } else if (!doc.lateFeeStartMonth) {
+    doc.lateFeeStartMonth = currentYearMonth();
   }
   return doc;
 }
