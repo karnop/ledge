@@ -1,7 +1,10 @@
 import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
+import { DepositAccount } from "@/models/DepositAccount";
 import { Member, type MemberStatus } from "@/models/Member";
+import { getOrCreateSettings } from "@/models/Settings";
+import { Transaction } from "@/models/Transaction";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +21,42 @@ export async function GET(
     }
 
     await connectDB();
-    const member = await Member.findById(id).lean();
+    const [member, settings, transactions, depositAccounts] = await Promise.all([
+      Member.findById(id).lean(),
+      getOrCreateSettings(),
+      Transaction.find({ memberId: id })
+        .sort({ date: -1, createdAt: -1 })
+        .limit(200)
+        .lean(),
+      DepositAccount.find({ memberId: id }).lean(),
+    ]);
+
     if (!member) {
       return NextResponse.json({ error: "Member not found." }, { status: 404 });
     }
 
-    return NextResponse.json({ member });
+    const savingsAccount = depositAccounts.find((a) => a.type === "SAVINGS");
+    const activeRds = depositAccounts.filter(
+      (a) => a.type === "RD" && a.status === "ACTIVE"
+    ).length;
+
+    return NextResponse.json({
+      member,
+      defaults: {
+        shareFaceValue: settings.shareFaceValue,
+        minShares: settings.minShares,
+        joiningFee: settings.joiningFee,
+      },
+      holdings: {
+        sharesCount: member.sharesCount,
+        shareCapital: member.sharesCount * settings.shareFaceValue,
+        savingsBalance: savingsAccount?.balance ?? 0,
+        savingsOpeningBalance: savingsAccount?.openingBalance ?? 0,
+        activeRds,
+        activeLoans: 0,
+      },
+      transactions,
+    });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to load member.";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Pencil, Plus, Search, Users } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import {
@@ -269,11 +270,21 @@ export default function MembersPage() {
                     key={m._id}
                     className="transition-colors hover:bg-surface-subtle/40"
                   >
-                    <td className="px-5 py-3.5 font-mono text-xs font-medium text-sage">
-                      {m.memberNo}
+                    <td className="px-5 py-3.5 font-mono text-xs font-medium">
+                      <Link
+                        href={`/members/${m._id}`}
+                        className="text-sage hover:underline"
+                      >
+                        {m.memberNo}
+                      </Link>
                     </td>
                     <td className="px-5 py-3.5">
-                      <p className="font-medium text-foreground">{m.name}</p>
+                      <Link
+                        href={`/members/${m._id}`}
+                        className="font-medium text-foreground hover:text-sage"
+                      >
+                        {m.name}
+                      </Link>
                       {m.fatherOrSpouseName && (
                         <p className="text-xs text-muted">
                           c/o {m.fatherOrSpouseName}

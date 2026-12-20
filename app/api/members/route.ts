@@ -6,6 +6,7 @@ import {
   type MemberStatus,
 } from "@/models/Member";
 import { getOrCreateSettings } from "@/models/Settings";
+import { Transaction } from "@/models/Transaction";
 
 export const dynamic = "force-dynamic";
 
@@ -124,7 +125,15 @@ export async function POST(request: Request) {
     const nomineeRaw = (body.nominee as Record<string, unknown>) || {};
     const kycRaw = (body.kyc as Record<string, unknown>) || {};
 
-    const memberNo = await generateNextMemberNo();
+    const [memberNo, settings] = await Promise.all([
+      generateNextMemberNo(),
+      getOrCreateSettings(),
+    ]);
+
+    const joiningDate = body.joiningDate
+      ? new Date(String(body.joiningDate))
+      : new Date();
+    const roundedShares = Math.round(sharesCount);
 
     const created = await Member.create({
       memberNo,
@@ -154,14 +163,43 @@ export async function POST(request: Request) {
             ? kycRaw.panNo.trim().toUpperCase()
             : "",
       },
-      sharesCount: Math.round(sharesCount),
+      sharesCount: roundedShares,
       joiningFeePaid,
-      joiningDate: body.joiningDate
-        ? new Date(String(body.joiningDate))
-        : new Date(),
+      joiningDate,
       status,
       notes: typeof body.notes === "string" ? body.notes.trim() : "",
     });
+
+    const initialTxs = [];
+    if (roundedShares > 0) {
+      initialTxs.push({
+        memberId: created._id,
+        category: "SHARE_ALLOTMENT" as const,
+        direction: "IN" as const,
+        amount: roundedShares * settings.shareFaceValue,
+        fineAmount: 0,
+        sharesDelta: roundedShares,
+        balanceAfter: roundedShares * settings.shareFaceValue,
+        date: joiningDate,
+        paymentMode: "CASH" as const,
+        note: `Initial allotment (${roundedShares} share${roundedShares > 1 ? "s" : ""})`,
+      });
+    }
+    if (joiningFeePaid > 0) {
+      initialTxs.push({
+        memberId: created._id,
+        category: "JOINING_FEE" as const,
+        direction: "IN" as const,
+        amount: joiningFeePaid,
+        fineAmount: 0,
+        date: joiningDate,
+        paymentMode: "CASH" as const,
+        note: "Membership joining fee",
+      });
+    }
+    if (initialTxs.length > 0) {
+      await Transaction.insertMany(initialTxs);
+    }
 
     return NextResponse.json({ member: created.toObject() }, { status: 201 });
   } catch (error) {
